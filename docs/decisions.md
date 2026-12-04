@@ -45,3 +45,17 @@ The validation rules are ported from the author's earlier Python reader (zk-anal
 
 - Component ids do not follow depth: in `nested.circom`, `main` has id 1 and `main.m` has id 0. Attribution must use the dotted name paths, not assume an id order.
 - At `--O1`, signals the optimizer removes have wire id `-1` (`main.m.a` and `main.m.b` in `nested`). Every remaining wire still has a name.
+
+## 2026-12-04: Component instances and constraint attribution (`packages/core/src/attribute`)
+
+Full rules: [attribution.md](attribution.md).
+
+- **`.sym` componentId = template instantiation, not instance.** Probing circom 2.2.3 showed:
+  - `main.sq[0].m` and `main.sq[1].m` share an id.
+  - `Bits(2)` keeps one id at different depths, while `Bits(3)` gets another.
+
+  Instance paths are therefore derived from signal names, and componentId becomes `templateId`, which will be the grouping key for template-level breakdowns.
+- **Bus fields are folded into their owning instance** by two rules, "same template id as a prefix" and "parent is not a candidate". These cover a bus on an instance with other signals, and a template whose signals are all buses.
+- **Lowest common owner.** A constraint is attributed to the longest common prefix of its wires' owners. This one rule covers both "inside a component" and "the parent wires its children together". Wire 0 is ignored, and a constraint with no named wires goes to `main`.
+- **Implementation:** component paths are interned in a tree with parent and depth arrays, so each constraint costs one LCA walk per wire, not a string comparison.
+- **Known limitation:** a wrapper component with no signals of its own absorbs its children's paths.
