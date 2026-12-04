@@ -32,10 +32,10 @@ describe.skipIf(!hasCircom)("compileCircuit", () => {
     expect(out).toMatchObject({ circomVersion: "2.2.3", optimization: "O0", warnings: [] });
   });
 
-  test("defaults to O1", async () => {
+  test("defaults to O0", async () => {
     const out = await compileCircuit({ source: NESTED });
-    expect(out.optimization).toBe("O1");
-    expect(parseR1cs(out.r1cs).header.nWires).toBe(6);
+    expect(out.optimization).toBe("O0");
+    expect(parseR1cs(out.r1cs).header.nWires).toBe(8);
   });
 
   test("explains how to install circom when the binary is missing", async () => {

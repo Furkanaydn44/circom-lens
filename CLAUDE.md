@@ -83,7 +83,7 @@ Rules:
 
 **.sym**: lines `labelId,wireId,componentId,symbolName`, where `symbolName` is a dotted path like `main.hasher.in[0]`. The dotted prefix gives the component path.
 
-Compile flags to use: `circom file.circom --r1cs --sym -o <tmpdir>` (add `--O0`/`--O1`/`--O2` as a parameter; default `--O1` to match typical builds, offer `--O0` for most reliable attribution).
+Compile flags to use: `circom file.circom --r1cs --sym -o <tmpdir>` (add `--O0`/`--O1`/`--O2` as a parameter; default `--O0` for analysis, because it attributes most faithfully; `--O1`/`--O2` stay available to match production builds). **Non-linear constraints are the headline metric:** rank and compute percentages by them, because O1 mostly removes linear constraints and leaves non-linear counts close to O0's. Decided 2026-12-04, see `docs/decisions.md`.
 
 ## 6. Constraint -> component attribution (the hard part)
 
@@ -98,7 +98,7 @@ Caveats to surface in output/README (be honest):
 - Attribution is **approximate**; `--O1/--O2` simplification removes/merges constraints and blurs attribution. `--O0` is most faithful.
 - Wires removed by optimization won't appear. Report `optimization_level` in every result.
 
-Always include a field like `"attribution": "heuristic", "optimization": "O1"` in results.
+Always include a field like `"attribution": "heuristic", "optimization": "O0"` in results.
 
 ## 7. MCP tools (v1 spec)
 

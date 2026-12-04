@@ -20,7 +20,7 @@ export type Optimization = "O0" | "O1" | "O2";
 
 export interface CompileOptions {
   source: string;
-  /** Default "O1", matching typical builds. "O0" keeps attribution most faithful. */
+  /** Default "O0": it keeps per-component attribution most faithful. O1/O2 match typical production builds. */
   optimization?: Optimization;
   /** Passed to circom as -l, for includes such as circomlib. */
   includeDirs?: readonly string[];
@@ -118,7 +118,7 @@ async function readOutput(path: string): Promise<Buffer> {
 export async function compileCircuit(opts: CompileOptions): Promise<CompileOutput> {
   const env = opts.env ?? process.env;
   const bin = env["CIRCOM_PATH"] || "circom";
-  const optimization = opts.optimization ?? "O1";
+  const optimization = opts.optimization ?? "O0";
   const source = resolve(opts.source);
 
   const info = await stat(source).catch(() => undefined);

@@ -12,7 +12,12 @@ import {
   type ComponentNode,
 } from "../src/index.js";
 
-function node(path: string, cumulative: number, children: ComponentNode[] = []): ComponentNode {
+function node(
+  path: string,
+  cumulative: number,
+  children: ComponentNode[] = [],
+  nonLinear = Math.floor(cumulative / 2),
+): ComponentNode {
   const childSum = children.reduce((s, c) => s + c.cumulative, 0);
   return {
     path,
@@ -21,7 +26,7 @@ function node(path: string, cumulative: number, children: ComponentNode[] = []):
     self: cumulative - childSum,
     selfNonLinear: 0,
     cumulative,
-    cumulativeNonLinear: Math.floor(cumulative / 2),
+    cumulativeNonLinear: nonLinear,
     children,
   };
 }
@@ -47,7 +52,7 @@ const TREE = node("main", 100, [
 ]);
 
 describe("constraintBreakdown", () => {
-  test("ranks rows by cumulative count, then depth, then path", () => {
+  test("ranks rows by non-linear count, then cumulative, then depth, then path", () => {
     const result = constraintBreakdown(analysis(TREE));
     expect(result.rows.map((r) => [r.path, r.cumulative, r.percent])).toEqual([
       ["main", 100, 100],
@@ -60,6 +65,21 @@ describe("constraintBreakdown", () => {
     ]);
     expect(result.rows[1]).toMatchObject({ depth: 1, self: 0, nonLinear: 30 });
     expect(result).toMatchObject({ truncated: false, omittedRows: 0, attribution: "heuristic", optimization: "O1" });
+  });
+
+  test("ranks a component with more non-linear constraints first even when its total is smaller", () => {
+    const tree = node("main", 100, [node("main.a", 60, [], 10), node("main.b", 30, [], 30)], 40);
+    const result = constraintBreakdown(analysis(tree));
+    expect(result.rows.map((r) => [r.path, r.nonLinear, r.percent])).toEqual([
+      ["main", 40, 100],
+      ["main.b", 30, 75],
+      ["main.a", 10, 25],
+    ]);
+  });
+
+  test("breaks a non-linear tie by the larger cumulative count", () => {
+    const tree = node("main", 100, [node("main.a", 20, [], 10), node("main.b", 70, [], 10)], 20);
+    expect(constraintBreakdown(analysis(tree)).rows.map((r) => r.path)).toEqual(["main", "main.b", "main.a"]);
   });
 
   test("limits depth and counts the deeper nodes as omitted", () => {
@@ -76,12 +96,12 @@ describe("constraintBreakdown", () => {
 
   test("summarizes the totals and the largest component", () => {
     expect(constraintBreakdown(analysis(TREE)).summary).toBe(
-      "100 constraints (50 non-linear) at O1; largest component: main.a (60%) [heuristic attribution]",
+      "50 non-linear constraints (100 total) at O1; largest component: main.a (60% of non-linear) [heuristic attribution]",
     );
   });
 
   test("rounds percentages to one decimal", () => {
-    const result = constraintBreakdown(analysis(node("main", 3, [node("main.a", 1)])));
+    const result = constraintBreakdown(analysis(node("main", 3, [node("main.a", 1, [], 1)], 3)));
     expect(result.rows[1]?.percent).toBe(33.3);
   });
 
@@ -90,14 +110,19 @@ describe("constraintBreakdown", () => {
     expect(result.rows).toEqual([
       { path: "main", depth: 0, templateId: null, self: 0, cumulative: 0, nonLinear: 0, percent: 0 },
     ]);
-    expect(result.summary).toBe("0 constraints (0 non-linear) at O1; no subcomponents [heuristic attribution]");
+    expect(result.summary).toBe("0 non-linear constraints (0 total) at O1; no subcomponents [heuristic attribution]");
   });
 
   test("says so when every constraint sits in main", () => {
     const result = constraintBreakdown(analysis(node("main", 4, [node("main.a", 0), node("main.b", 0)])));
     expect(result.summary).toBe(
-      "4 constraints (2 non-linear) at O1; all of them attributed to main itself (O0 attributes more faithfully) [heuristic attribution]",
+      "2 non-linear constraints (4 total) at O1; all of them attributed to main itself (O0 attributes more faithfully) [heuristic attribution]",
     );
+  });
+
+  test("a zero-constraint circuit with subcomponents says 'no constraints'", () => {
+    const result = constraintBreakdown(analysis(node("main", 0, [node("main.a", 0)])));
+    expect(result.summary).toBe("0 non-linear constraints (0 total) at O1; no constraints [heuristic attribution]");
   });
 
   test("rejects a topN below 1 or a negative maxDepth", () => {
@@ -127,11 +152,14 @@ describe.skipIf(!hasCircom)("analyzeCircuit", () => {
     });
     expect(result).toMatchObject({ source, optimization: "O0", circomVersion: "2.2.3" });
     expect(result.tree.children.map((c) => c.path)).toEqual(["main.m"]);
+    expect(constraintBreakdown(result).summary).toBe(
+      "1 non-linear constraints (4 total) at O0; largest component: main.m (100% of non-linear) [heuristic attribution]",
+    );
   });
 
   test("analyzes a circuit whose constraints and an input are all optimized away", async () => {
     const source = join(import.meta.dirname, "fixtures", "circom", "zero.circom");
-    const result = constraintBreakdown(await analyzeCircuit({ source }));
+    const result = constraintBreakdown(await analyzeCircuit({ source, optimization: "O1" }));
     expect(result.totals.constraints).toBe(0);
     expect(result.rows.every((r) => r.percent === 0)).toBe(true);
   });

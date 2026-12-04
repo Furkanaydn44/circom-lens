@@ -34,9 +34,9 @@ export interface BreakdownRow {
   templateId: number | null;
   self: number;
   cumulative: number;
-  /** Cumulative non-linear constraints (these drive proving cost most). */
+  /** Cumulative non-linear constraints: the headline metric (they drive proving cost and survive O1). */
   nonLinear: number;
-  /** cumulative / total * 100, one decimal; 0 when the circuit has no constraints. */
+  /** nonLinear / total non-linear * 100, one decimal; 0 when the circuit has no non-linear constraints. */
   percent: number;
 }
 
@@ -97,7 +97,12 @@ function flatten(node: ComponentNode, out: ComponentNode[] = []): ComponentNode[
 }
 
 function byRank(a: ComponentNode, b: ComponentNode): number {
-  return b.cumulative - a.cumulative || a.depth - b.depth || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  return (
+    b.cumulativeNonLinear - a.cumulativeNonLinear ||
+    b.cumulative - a.cumulative ||
+    a.depth - b.depth ||
+    (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
+  );
 }
 
 /** Ranked, depth-limited, top-N view of an analysis, with a one-line summary. */
@@ -112,7 +117,8 @@ export function constraintBreakdown(analysis: Analysis, opts: BreakdownOptions =
   const { totals } = analysis;
   const all = flatten(analysis.tree);
   const eligible = all.filter((n) => n.depth <= maxDepth).sort(byRank);
-  const percent = (count: number) => (totals.constraints === 0 ? 0 : Math.round((count / totals.constraints) * 1000) / 10);
+  const percent = (nonLinear: number) =>
+    totals.nonLinear === 0 ? 0 : Math.round((nonLinear / totals.nonLinear) * 1000) / 10;
   const rows = eligible.slice(0, topN).map((n) => ({
     path: n.path,
     depth: n.depth,
@@ -120,15 +126,17 @@ export function constraintBreakdown(analysis: Analysis, opts: BreakdownOptions =
     self: n.self,
     cumulative: n.cumulative,
     nonLinear: n.cumulativeNonLinear,
-    percent: percent(n.cumulative),
+    percent: percent(n.cumulativeNonLinear),
   }));
 
   // Chosen from every eligible node, not only the shown rows, so --top 1 still names it.
   const largest = eligible.find((n) => n.depth > 0 && n.cumulative > 0);
-  const head = `${totals.constraints} constraints (${totals.nonLinear} non-linear) at ${analysis.optimization}`;
+  const head = `${totals.nonLinear} non-linear constraints (${totals.constraints} total) at ${analysis.optimization}`;
   let tail: string;
-  if (largest !== undefined) tail = `largest component: ${largest.path} (${percent(largest.cumulative)}%)`;
-  else if (analysis.tree.children.length === 0 || totals.constraints === 0) tail = "no subcomponents";
+  if (largest !== undefined) {
+    tail = `largest component: ${largest.path} (${percent(largest.cumulativeNonLinear)}% of non-linear)`;
+  } else if (analysis.tree.children.length === 0) tail = "no subcomponents";
+  else if (totals.constraints === 0) tail = "no constraints";
   else {
     // Typical at O1/O2: the optimizer rewrites subcomponent constraints in main's wires.
     const hint = analysis.optimization === "O0" ? "" : " (O0 attributes more faithfully)";

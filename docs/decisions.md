@@ -83,3 +83,11 @@ Full rules: [attribution.md](attribution.md).
   - circom output above 64 MiB
   - no usable temp directory
   - circom exiting 0 without writing outputs
+
+## 2026-12-04: Default to O0; non-linear constraints are the headline metric
+
+- **Analysis defaults to `--O0`** (it was `--O1`). At O1 circom substitutes subcomponent wires away. On `arrays.circom`, O1 left all 4 constraints in `main` and every subcomponent showed 0. O0 spread its 15 constraints across the components.
+- **Rows rank by cumulative non-linear constraints,** then cumulative total, depth and path. `percent` is the share of non-linear constraints. O1 mostly removes *linear* constraints (`arrays`: 3 non-linear at both O0 and O1), so the non-linear count at O0 is close to what a production build pays. It is not identical: a product with a wire that O1 turns into a constant becomes linear.
+- **The summary leads with non-linear:** `3 non-linear constraints (15 total) at O0; largest component: ...`. A table footer says that TOTAL at O0 includes linear constraints O1/O2 mostly remove.
+- Rejected alternatives: keep O1 (the per-component view would mostly be empty), and compile twice (O0 attribution plus O1 totals) at double the compile time.
+- A zero-constraint circuit that has subcomponents now says "no constraints" instead of "no subcomponents".

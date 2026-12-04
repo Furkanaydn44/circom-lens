@@ -1,6 +1,9 @@
 import type { BreakdownResult } from "@circom-lens/core";
 
-const FOOTER = "Attribution is heuristic; --O0 gives the most faithful per-component numbers.";
+const FOOTER_O0 =
+  "% = share of non-linear constraints. At O0, TOTAL includes linear constraints that O1/O2 builds mostly remove.";
+const FOOTER_OTHER =
+  "% = share of non-linear constraints. Attribution is heuristic; --O0 (the default) attributes most faithfully.";
 
 type Row = BreakdownResult["rows"][number];
 
@@ -33,12 +36,12 @@ function treeOrder(rows: readonly Row[]): Row[] {
 export function formatBreakdownTable(result: BreakdownResult): string {
   const cells = treeOrder(result.rows).map((r) => [
     `${"  ".repeat(r.depth)}${r.path}`,
-    String(r.self),
-    String(r.cumulative),
     String(r.nonLinear),
     r.percent.toFixed(1),
+    String(r.cumulative),
+    String(r.self),
   ]);
-  const header = ["COMPONENT", "SELF", "TOTAL", "NON-LINEAR", "%"];
+  const header = ["COMPONENT", "NON-LINEAR", "%", "TOTAL", "SELF"];
   const widths = header.map((h, i) => Math.max(h.length, ...cells.map((c) => c[i]!.length)));
   const line = (c: string[]) =>
     c.map((cell, i) => (i === 0 ? cell.padEnd(widths[i]!) : cell.padStart(widths[i]!))).join("  ");
@@ -48,6 +51,6 @@ export function formatBreakdownTable(result: BreakdownResult): string {
   if (result.truncated) {
     out.push(`${result.omittedRows} more components not shown (raise --top or --depth to see them).`);
   }
-  out.push(FOOTER, "");
+  out.push(result.optimization === "O0" ? FOOTER_O0 : FOOTER_OTHER, "");
   return out.join("\n");
 }

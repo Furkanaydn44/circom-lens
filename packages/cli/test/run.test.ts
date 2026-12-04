@@ -51,8 +51,22 @@ describe.skipIf(!hasCircom)("breakdown", () => {
     const r = await cli(["breakdown", NESTED, "--O0"]);
     expect(r.code).toBe(0);
     expect(r.stdout).toMatch(/^ {2}main\.m\s/m);
-    expect(r.stdout).toContain("4 constraints (1 non-linear) at O0; largest component: main.m (25%)");
-    expect(r.stdout).toContain("Attribution is heuristic; --O0 gives the most faithful per-component numbers.");
+    expect(r.stdout).toContain("1 non-linear constraints (4 total) at O0; largest component: main.m (100% of non-linear)");
+    expect(r.stdout).toContain(
+      "% = share of non-linear constraints. At O0, TOTAL includes linear constraints that O1/O2 builds mostly remove.",
+    );
+  });
+
+  test("the table columns are COMPONENT, NON-LINEAR, %, TOTAL, SELF", async () => {
+    const r = await cli(["breakdown", NESTED]);
+    expect(r.stdout.split("\n")[0]!.trim().split(/\s+/)).toEqual(["COMPONENT", "NON-LINEAR", "%", "TOTAL", "SELF"]);
+  });
+
+  test("at O1 the footer points back to the O0 default", async () => {
+    const r = await cli(["breakdown", NESTED, "--O1"]);
+    expect(r.stdout).toContain(
+      "% = share of non-linear constraints. Attribution is heuristic; --O0 (the default) attributes most faithfully.",
+    );
   });
 
   test("indents by depth and aligns the number columns", async () => {
@@ -78,7 +92,7 @@ describe.skipIf(!hasCircom)("breakdown", () => {
     expect(r.code).toBe(0);
     const result = JSON.parse(r.stdout) as { attribution: string; rows: unknown[]; optimization: string };
     expect(result.attribution).toBe("heuristic");
-    expect(result.optimization).toBe("O1");
+    expect(result.optimization).toBe("O0");
     expect(result.rows.length).toBeLessThanOrEqual(15);
   });
 

@@ -20,7 +20,7 @@ const USAGE = `Usage:
   circom-lens breakdown <file.circom> [options]
 
 Options:
-  --O0 | --O1 | --O2   circom optimization level (default --O1; --O0 attributes most faithfully)
+  --O0 | --O1 | --O2   circom optimization level (default --O0, most faithful attribution)
   --top N              show at most N components (default 15)
   --depth N            show components down to depth N, main = 0 (default 3)
   -l, --include DIR    add an include path for circom (repeatable)
@@ -71,7 +71,7 @@ function parse(argv: readonly string[]) {
 
   const levels = (["O0", "O1", "O2"] as const).filter((o) => values[o]);
   if (levels.length > 1) throw new UsageError("use only one of --O0, --O1, --O2");
-  const optimization: Optimization = levels[0] ?? "O1";
+  const optimization: Optimization = levels[0] ?? "O0";
 
   return {
     help: false as const,
