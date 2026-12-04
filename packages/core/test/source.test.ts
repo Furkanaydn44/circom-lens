@@ -73,6 +73,21 @@ describe("scanSource", () => {
     expect(scan.templates.get("T")!.size).toBe(0);
   });
 
+  test("sees parallel component assignments", async () => {
+    const root = await tree({
+      "main.circom": `
+        template Mul() { signal input a; }
+        template T() {
+          component par[2];
+          for (var i = 0; i < 2; i++) { par[i] = parallel Mul(); }
+        }
+        component main = T();
+      `,
+    });
+    const scan = await scanSource(join(root, "main.circom"));
+    expect(scan.templates.get("T")!.get("par")).toEqual(["Mul"]);
+  });
+
   test("records every candidate of a branch-assigned component", async () => {
     const root = await tree({
       "main.circom": `

@@ -24,7 +24,10 @@ const TEMPLATE_RE = new RegExp(`\\btemplate\\s+(?:(?:parallel|custom)\\s+)*(${ID
 const MAIN_RE = new RegExp(`\\bcomponent\\s+main\\b[^=;]*=\\s*(?:parallel\\s+)?(${IDENT})\\s*\\(`);
 // `name` (not a field like `m.a`), optional `[...]` groups, then a lone `=`. The identifier must sit
 // right before the `=`, which rules out `<==`, `==`, `<=`, `>=` and `!=`; `(?!=)` rules out `==`.
-const ASSIGN_RE = new RegExp(`(?<![\\w$.])(${IDENT})\\s*(?:\\[[^\\]]*\\]\\s*)*=(?!=)\\s*(${IDENT})\\s*\\(`, "g");
+const ASSIGN_RE = new RegExp(
+  `(?<![\\w$.])(${IDENT})\\s*(?:\\[[^\\]]*\\]\\s*)*=(?!=)\\s*(?:parallel\\s+)?(${IDENT})\\s*\\(`,
+  "g",
+);
 
 /** Replace comments with spaces (newlines kept) and leave string literals intact. */
 function stripComments(text: string): string {

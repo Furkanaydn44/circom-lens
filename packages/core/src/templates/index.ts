@@ -32,7 +32,8 @@ export function resolveTemplateNames(
       const candidates = vars?.get(variable);
       if (candidates !== undefined) name = candidates.length === 1 ? candidates[0]! : null;
       else if (parent !== null) {
-        const anon = ANONYMOUS_RE.exec(segment);
+        // Anonymous components in a loop carry an index too: `Mul_24_471[0]`.
+        const anon = ANONYMOUS_RE.exec(variable);
         if (anon !== null && scan.templates.has(anon[1]!)) name = anon[1]!;
       }
     }

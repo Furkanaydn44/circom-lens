@@ -51,6 +51,12 @@ describe("resolveTemplateNames", () => {
     expect(resolveTemplateNames(templatesIndex(), s).names.get(0)).toBe("Mul");
   });
 
+  test("names anonymous components created in a loop (indexed segments)", () => {
+    const s = scan("Top", { Top: {}, Mul: {} });
+    const { names } = resolveTemplateNames(index({ main: 2, "main.Mul_24_471[0]": 0, "main.Mul_24_471[1]": 0 }), s);
+    expect(names.get(0)).toBe("Mul");
+  });
+
   test("leaves a branch-ambiguous component unnamed", () => {
     const s = scan("T", { T: { m: ["A", "B"] }, A: {}, B: {} });
     const { names } = resolveTemplateNames(index({ main: 5, "main.m": 7 }), s);
