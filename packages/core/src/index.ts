@@ -1,4 +1,13 @@
-export { CircomLensError, InvariantError, R1csFormatError, SymFormatError } from "./errors.js";
+export {
+  CircomLensError,
+  CircomNotFoundError,
+  CircomVersionError,
+  CompileError,
+  InvariantError,
+  R1csFormatError,
+  SourceFileError,
+  SymFormatError,
+} from "./errors.js";
 export { parseR1cs, type LcName, type R1cs, type R1csHeader } from "./r1cs/index.js";
 export { checkSymMatchesR1cs, parseSym, type SymEntry } from "./sym/index.js";
 export {
@@ -9,3 +18,10 @@ export {
   type ComponentIndex,
 } from "./attribute/index.js";
 export { buildTree, type ComponentNode } from "./tree/index.js";
+export {
+  compileCircuit,
+  type CompileOptions,
+  type CompileOutput,
+  type Optimization,
+} from "./circom/index.js";
+export { parseCircomDiagnostics, type Diagnostic } from "./circom/diagnostics.js";
