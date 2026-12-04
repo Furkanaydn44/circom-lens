@@ -1,0 +1,22 @@
+{
+  "name": "circom-lens",
+  "version": "0.0.0",
+  "description": "Per-component constraint breakdown for Circom circuits.",
+  "type": "module",
+  "bin": {
+    "circom-lens": "./dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.json"
+  },
+  "dependencies": {
+    "@circom-lens/core": "0.0.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

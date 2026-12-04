@@ -93,6 +93,13 @@ describe("constraintBreakdown", () => {
     expect(result.summary).toBe("0 constraints (0 non-linear) at O1; no subcomponents [heuristic attribution]");
   });
 
+  test("says so when every constraint sits in main", () => {
+    const result = constraintBreakdown(analysis(node("main", 4, [node("main.a", 0), node("main.b", 0)])));
+    expect(result.summary).toBe(
+      "4 constraints (2 non-linear) at O1; all of them attributed to main itself (O0 attributes more faithfully) [heuristic attribution]",
+    );
+  });
+
   test("rejects a topN below 1 or a negative maxDepth", () => {
     expect(() => constraintBreakdown(analysis(TREE), { topN: 0 })).toThrow(RangeError);
     expect(() => constraintBreakdown(analysis(TREE), { maxDepth: -1 })).toThrow(RangeError);

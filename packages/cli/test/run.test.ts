@@ -1,0 +1,111 @@
+import { execFile } from "node:child_process";
+import { join } from "node:path";
+import { promisify } from "node:util";
+
+import { describe, expect, test } from "vitest";
+
+import { run } from "../src/run.js";
+
+const FIXTURES = join(import.meta.dirname, "..", "..", "core", "test", "fixtures", "circom");
+const NESTED = join(FIXTURES, "nested.circom");
+const ARRAYS = join(FIXTURES, "arrays.circom");
+
+async function cli(argv: string[], env: Record<string, string | undefined> = process.env) {
+  let stdout = "";
+  let stderr = "";
+  const code = await run(argv, {
+    stdout: (s) => (stdout += s),
+    stderr: (s) => (stderr += s),
+    env,
+  });
+  return { code, stdout, stderr };
+}
+
+describe("usage errors", () => {
+  test("an unknown command prints usage and exits 2", async () => {
+    const r = await cli(["frobnicate"]);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain("Usage:");
+  });
+
+  test("a non-numeric --top exits 2", async () => {
+    expect((await cli(["breakdown", NESTED, "--top", "abc"])).code).toBe(2);
+  });
+
+  test("two optimization flags exit 2", async () => {
+    expect((await cli(["breakdown", NESTED, "--O0", "--O2"])).code).toBe(2);
+  });
+
+  test("a missing circuit argument exits 2", async () => {
+    expect((await cli(["breakdown"])).code).toBe(2);
+  });
+});
+
+const hasCircom = await promisify(execFile)("circom", ["--version"]).then(
+  () => true,
+  () => false,
+);
+
+describe.skipIf(!hasCircom)("breakdown", () => {
+  test("prints a table with the components and the summary", async () => {
+    const r = await cli(["breakdown", NESTED, "--O0"]);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(/^ {2}main\.m\s/m);
+    expect(r.stdout).toContain("4 constraints (1 non-linear) at O0; largest component: main.m (25%)");
+    expect(r.stdout).toContain("Attribution is heuristic; --O0 gives the most faithful per-component numbers.");
+  });
+
+  test("indents by depth and aligns the number columns", async () => {
+    const r = await cli(["breakdown", ARRAYS, "--O0"]);
+    const lines = r.stdout.split("\n");
+    const header = lines[0]!;
+    const rows = lines.slice(1, lines.indexOf(""));
+    expect(rows.find((l) => l.startsWith("    main.sq[0].m "))).toBeDefined();
+    for (const row of rows) expect(row.length).toBe(header.length);
+  });
+
+  test("lists each component under its parent, largest sibling first", async () => {
+    const r = await cli(["breakdown", ARRAYS, "--O0"]);
+    const paths = r.stdout
+      .split("\n")
+      .slice(1, r.stdout.split("\n").indexOf(""))
+      .map((l) => l.trim().split(/\s+/)[0]);
+    expect(paths).toEqual(["main", "main.sq[0]", "main.sq[0].m", "main.sq[1]", "main.sq[1].m", "main.ob"]);
+  });
+
+  test("--json prints the bounded breakdown result", async () => {
+    const r = await cli(["breakdown", NESTED, "--json"]);
+    expect(r.code).toBe(0);
+    const result = JSON.parse(r.stdout) as { attribution: string; rows: unknown[]; optimization: string };
+    expect(result.attribution).toBe("heuristic");
+    expect(result.optimization).toBe("O1");
+    expect(result.rows.length).toBeLessThanOrEqual(15);
+  });
+
+  test("--top limits the rows and says how many were omitted", async () => {
+    const r = await cli(["breakdown", ARRAYS, "--O0", "--top", "1"]);
+    const lines = r.stdout.split("\n");
+    expect(lines.slice(1, lines.indexOf(""))).toHaveLength(1);
+    expect(r.stdout).toMatch(/5 more components not shown/);
+  });
+
+  test("a missing file exits 1 without a stack trace", async () => {
+    const r = await cli(["breakdown", join(FIXTURES, "nope.circom")]);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("no such circuit file");
+    expect(r.stderr).not.toMatch(/^\s+at /m);
+  });
+
+  test("a missing circom binary exits 1 with the install link", async () => {
+    const r = await cli(["breakdown", NESTED], { ...process.env, CIRCOM_PATH: "/nonexistent/circom" });
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("https://docs.circom.io/getting-started/installation/");
+  });
+
+  test("compile errors list circom's diagnostics", async () => {
+    const broken = join(FIXTURES, "..", "compile", "broken.circom");
+    const r = await cli(["breakdown", broken]);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(/broken\.circom:6:5: error\[P1012\]: illegal expression/);
+  });
+});

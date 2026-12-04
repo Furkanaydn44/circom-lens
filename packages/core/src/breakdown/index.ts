@@ -124,9 +124,16 @@ export function constraintBreakdown(analysis: Analysis, opts: BreakdownOptions =
   }));
 
   // Chosen from every eligible node, not only the shown rows, so --top 1 still names it.
-  const largest = eligible.find((n) => n.depth > 0);
+  const largest = eligible.find((n) => n.depth > 0 && n.cumulative > 0);
   const head = `${totals.constraints} constraints (${totals.nonLinear} non-linear) at ${analysis.optimization}`;
-  const tail = largest === undefined ? "no subcomponents" : `largest component: ${largest.path} (${percent(largest.cumulative)}%)`;
+  let tail: string;
+  if (largest !== undefined) tail = `largest component: ${largest.path} (${percent(largest.cumulative)}%)`;
+  else if (analysis.tree.children.length === 0 || totals.constraints === 0) tail = "no subcomponents";
+  else {
+    // Typical at O1/O2: the optimizer rewrites subcomponent constraints in main's wires.
+    const hint = analysis.optimization === "O0" ? "" : " (O0 attributes more faithfully)";
+    tail = `all of them attributed to main itself${hint}`;
+  }
   const omittedRows = all.length - rows.length;
   return {
     summary: `${head}; ${tail} [heuristic attribution]`,

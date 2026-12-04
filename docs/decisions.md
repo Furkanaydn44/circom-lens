@@ -59,3 +59,16 @@ Full rules: [attribution.md](attribution.md).
 - **Lowest common owner.** A constraint is attributed to the longest common prefix of its wires' owners. This one rule covers both "inside a component" and "the parent wires its children together". Wire 0 is ignored, and a constraint with no named wires goes to `main`.
 - **Implementation:** component paths are interned in a tree with parent and depth arrays, so each constraint costs one LCA walk per wire, not a string comparison.
 - **Known limitation:** a wrapper component with no signals of its own absorbs its children's paths.
+
+## 2026-12-04: Breakdown view and CLI
+
+- **JSON rows are a ranked list,** sorted by cumulative count, then depth, then path, as CLAUDE.md §7 asks. **The terminal table shows the same rows in tree order,** with each component under its parent and siblings largest first. Indentation in ranked order made children look like they belonged to the row above them.
+- **Top-N keeps the tree consistent:** a parent's count is never below its child's, and ties go to the shallower node. So every shown row's ancestors within `--depth` are shown too.
+- **The summary's "largest component" comes from every node within the depth limit,** not just the shown rows, and must have at least one constraint. When the subcomponents have none (typical at O1/O2, where the optimizer rewrites their constraints in main's wires), the summary says so and points to O0.
+- **CLI:** `node:util` `parseArgs`, no dependencies. Exit codes:
+  - 0: success
+  - 1: a `CircomLensError`. Only its message is printed, plus up to 10 circom diagnostics as `file:line:col: error[code]: message`.
+  - 2: a usage error.
+
+  Any other error is a bug and crashes with its stack. `--depth 0` is allowed and shows only `main`.
+- **Tests import core's source** through a vitest alias, plus TS `paths` in `tsconfig.test.json`, so `npm test` needs no build step.
