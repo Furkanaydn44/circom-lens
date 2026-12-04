@@ -90,7 +90,7 @@
 
 **Files:**
 - Create: `packages/core/src/attribute/index.ts`, `docs/attribution.md`
-- Create fixtures: `packages/core/test/fixtures/circom/arrays.circom` (component arrays, a nested component, a bus input on `main`, a bus-only template) and `params.circom` (the same template with two parameter sets, one of them nested under a wrapper). Copy them from the probe circuits in this plan's history, then run `regenerate.sh`.
+- Fixtures, already committed with this plan: `packages/core/test/fixtures/circom/arrays.circom` (component arrays, a nested component, a bus input on `main`, a bus-only template) and `params.circom` (the same template with two parameter sets, one of them nested under a wrapper). Run `regenerate.sh` to produce their `.r1cs` and `.sym` files.
 - Test: `packages/core/test/attribute.test.ts`
 - Modify: `docs/decisions.md` (componentId semantics; instance-path rules; known limitations)
 
@@ -170,7 +170,7 @@
 **Files:**
 - Create: `packages/core/src/circom/index.ts` (discovery, version, compile), `packages/core/src/circom/diagnostics.ts`
 - Modify: `packages/core/src/errors.ts` (add `CircomNotFoundError`, `CircomVersionError`, `SourceFileError`, `CompileError`)
-- Create fixtures: `test/fixtures/circom/broken.circom` (a syntax error on a known line), `test/fixtures/circom/uses-lib.circom` (it does `include "lib.circom";`), `test/fixtures/circom/lib/lib.circom`. Captured stderr goes in `test/fixtures/circom-stderr/*.txt`, recorded from real circom in Step 1.
+- Create fixtures in `test/fixtures/compile/`, not in `fixtures/circom/` (whose `regenerate.sh` compiles every `*.circom`): `broken.circom` (a syntax error on a known line), `uses-lib.circom` (it does `include "lib.circom";`), `lib/lib.circom`. Captured stderr goes in `test/fixtures/compile/stderr/*.txt`, recorded from real circom in Step 1.
 - Test: `packages/core/test/diagnostics.test.ts` (pure), `packages/core/test/compile.test.ts` (`describe.skipIf(!hasCircom)`)
 
 **Interfaces:**
@@ -198,7 +198,7 @@
     - `env: { CIRCOM_PATH: "/nonexistent/circom" }` → `CircomNotFoundError` whose message contains `https://docs.circom.io/getting-started/installation/` and `CIRCOM_PATH`.
     - A missing source → `SourceFileError`.
     - `broken.circom` → `CompileError` with ≥ 1 error diagnostic.
-    - `uses-lib.circom` without `includeDirs` → `CompileError`; with `includeDirs: [<fixtures>/lib]` it succeeds.
+    - `uses-lib.circom` without `includeDirs` → `CompileError`; with `includeDirs: [<fixtures/compile>/lib]` it succeeds.
     - The source copied into `mkdtemp` + `"my İ dir/"` compiles.
 - [ ] **Step 3: Run** `npx vitest run packages/core/test/diagnostics.test.ts packages/core/test/compile.test.ts`. Expected: FAIL.
 - [ ] **Step 4: Implement.**
