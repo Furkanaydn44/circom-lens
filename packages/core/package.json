@@ -1,0 +1,22 @@
+{
+  "name": "@circom-lens/core",
+  "version": "0.0.0",
+  "description": "Constraint analysis for Circom circuits: r1cs/sym parsing, per-component attribution, diffs.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

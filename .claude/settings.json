@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./node_modules/**)",
+      "Read(**/node_modules/**)",
+      "Read(**/dist/**)",
+      "Read(./build/**)",
+      "Read(./coverage/**)",
+      "Read(**/*.r1cs)",
+      "Read(**/*.wasm)",
+      "Read(**/*.zkey)",
+      "Read(**/*.ptau)",
+      "Read(**/*_js/**)",
+      "Read(**/*_cpp/**)"
+    ]
+  }
+}
