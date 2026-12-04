@@ -24,6 +24,7 @@ export {
   type CompileOutput,
   type Optimization,
 } from "./circom/index.js";
+export { scanSource, type SourceScan } from "./source/index.js";
 export { parseCircomDiagnostics, type Diagnostic } from "./circom/diagnostics.js";
 export {
   analyzeCircuit,

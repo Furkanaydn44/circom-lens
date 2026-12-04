@@ -91,3 +91,19 @@ Full rules: [attribution.md](attribution.md).
 - **The summary leads with non-linear:** `3 non-linear constraints (15 total) at O0; largest component: ...`. A table footer says that TOTAL at O0 includes linear constraints O1/O2 mostly remove.
 - Rejected alternatives: keep O1 (the per-component view would mostly be empty), and compile twice (O0 attribution plus O1 totals) at double the compile time.
 - A zero-constraint circuit that has subcomponents now says "no constraints" instead of "no subcomponents".
+
+## 2026-12-04: `.circom` source scanner (`packages/core/src/source`)
+
+Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from the source.
+
+- **It scans text; it does not parse circom.** A real parser would be a large dependency or a project of its own. Template grouping only needs three facts:
+  - template names
+  - the template of `component main`
+  - for each template, which templates each component variable is assigned (`m = Mul();`, `arr[i] = Bits(8);`)
+- Comments are blanked first; string literals are kept so `include "..."` still matches. Template bodies are found by brace matching.
+- **An assignment counts only if its right-hand side is a known template name.** This drops function calls (`var k = f(2)`) without parsing expressions.
+- **Includes resolve the way circom resolves them:** the including file's directory first, then each `-l` dir in order. Each real path is scanned once, so include cycles are harmless.
+- **Problems are reported, not thrown.** An include that cannot be found or read becomes an `issues` entry, and scanning continues. Only an unreadable entry file throws (`SourceFileError`).
+- **Blind spots.** In these cases the name is unknown, never wrong:
+  - components assigned inside functions or through macros
+  - templates defined in files reached in ways the scanner does not model
