@@ -3,6 +3,7 @@ export {
   CircomNotFoundError,
   CircomVersionError,
   CompileError,
+  GitRefError,
   InvariantError,
   R1csFormatError,
   SourceFileError,
@@ -50,8 +51,11 @@ export {
   type GasEstimate,
   type ProofSystem,
 } from "./cost/index.js";
+export { materializeAtRef, type Materialized } from "./git/index.js";
 export {
+  compareCircuits,
   diffAnalyses,
+  type CompareOptions,
   type DiffOptions,
   type DiffResult,
   type DiffRow,

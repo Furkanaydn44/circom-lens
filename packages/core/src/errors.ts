@@ -45,3 +45,8 @@ export class CompileError extends CircomLensError {
 export class InvariantError extends CircomLensError {
   override name = "InvariantError";
 }
+
+/** A git ref could not be resolved or materialized (bad ref, file absent at the ref, not a repository). */
+export class GitRefError extends CircomLensError {
+  override name = "GitRefError";
+}

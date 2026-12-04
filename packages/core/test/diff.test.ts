@@ -1,6 +1,22 @@
+import { execFile } from "node:child_process";
+import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+
 import { describe, expect, test } from "vitest";
 
-import { CircomLensError, diffAnalyses, type Analysis, type ComponentNode, type Optimization } from "../src/index.js";
+import {
+  CircomLensError,
+  compareCircuits,
+  diffAnalyses,
+  type Analysis,
+  type ComponentNode,
+  type Optimization,
+} from "../src/index.js";
+
+const exec = promisify(execFile);
+const FIXTURES = join(import.meta.dirname, "fixtures", "circom");
 
 /** A node whose non-linear count is `nl` (cumulative) and whose total is `total` (cumulative). */
 function node(path: string, total: number, nl: number, children: ComponentNode[] = [], templateId: number | null = null) {
@@ -141,5 +157,45 @@ describe("diffAnalyses", () => {
   test("rejects a topN below 1 or a negative maxDepth", () => {
     expect(() => diffAnalyses(BEFORE, AFTER, { topN: 0 })).toThrow(RangeError);
     expect(() => diffAnalyses(BEFORE, AFTER, { maxDepth: -1 })).toThrow(RangeError);
+  });
+});
+
+const hasCircomAndGit = await Promise.all([exec("circom", ["--version"]), exec("git", ["--version"])]).then(
+  () => true,
+  () => false,
+);
+
+describe.skipIf(!hasCircomAndGit)("compareCircuits", () => {
+  test("diffs two circuit files", async () => {
+    const d = await compareCircuits({
+      before: join(FIXTURES, "multiplier.circom"),
+      after: join(FIXTURES, "nested.circom"),
+    });
+    expect(d.optimization).toBe("O0");
+    expect(d.totalDelta.constraints).toBe(d.after.totals.constraints - d.before.totals.constraints);
+    expect(d.totalDelta.constraints).not.toBe(0);
+    expect(d.before.source).toBe(join(FIXTURES, "multiplier.circom"));
+  });
+
+  test("diffs the working copy against a git ref", async () => {
+    const root = await mkdtemp(join(tmpdir(), "circom-lens-cmp-"));
+    try {
+      const git = (...args: string[]) =>
+        exec("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args]);
+      await git("init", "-q");
+      const file = join(root, "c.circom");
+      await copyFile(join(FIXTURES, "multiplier.circom"), file);
+      await git("add", "-A");
+      await git("commit", "-q", "-m", "init");
+      // Add one constraint to the working copy.
+      const src = await readFile(file, "utf8");
+      await writeFile(file, src.replace(/(\n}\s*\n\s*component main)/, "\n    signal extra;\n    extra <== a * a;$1"));
+
+      const d = await compareCircuits({ after: file, gitRef: "HEAD" });
+      expect(d.totalDelta.constraints).toBeGreaterThan(0);
+      expect(d.before.source).toBe("c.circom@HEAD");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });

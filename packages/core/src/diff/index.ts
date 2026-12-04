@@ -1,7 +1,10 @@
 /** Compare two analyses of a circuit: total deltas plus a ranked, bounded list of changed components or templates. */
-import type { Analysis, CircuitTotals } from "../breakdown/index.js";
+import { resolve } from "node:path";
+
+import { analyzeCircuit, type Analysis, type CircuitTotals } from "../breakdown/index.js";
 import type { Optimization } from "../circom/index.js";
 import { CircomLensError } from "../errors.js";
+import { materializeAtRef } from "../git/index.js";
 import { groupTemplates, templateLabel } from "../templates/index.js";
 import type { ComponentNode } from "../tree/index.js";
 
@@ -184,4 +187,37 @@ export function diffAnalyses(before: Analysis, after: Analysis, opts: DiffOption
     truncated: changed.length > rows.length,
     omittedRows: changed.length - rows.length,
   };
+}
+
+export type CompareOptions = {
+  after: string;
+  /** Default "O0"; both sides are compiled at this level. */
+  optimization?: Optimization;
+  includeDirs?: readonly string[];
+  env?: Readonly<Record<string, string | undefined>>;
+} & DiffOptions &
+  ({ before: string; gitRef?: never } | { gitRef: string; before?: never });
+
+/** Compile and diff two circuits, or one circuit against its version at a git ref. */
+export async function compareCircuits(opts: CompareOptions): Promise<DiffResult> {
+  const optimization = opts.optimization ?? "O0";
+  const includeDirs = opts.includeDirs ?? [];
+  const base = { optimization, env: opts.env ?? process.env };
+  const diffOpts: DiffOptions = {};
+  if (opts.topN !== undefined) diffOpts.topN = opts.topN;
+  if (opts.maxDepth !== undefined) diffOpts.maxDepth = opts.maxDepth;
+  if (opts.groupBy !== undefined) diffOpts.groupBy = opts.groupBy;
+
+  const after = await analyzeCircuit({ ...base, source: opts.after, includeDirs });
+  if (opts.gitRef === undefined) {
+    const before = await analyzeCircuit({ ...base, source: opts.before!, includeDirs });
+    return diffAnalyses(before, after, diffOpts);
+  }
+  const old = await materializeAtRef({ source: opts.after, ref: opts.gitRef, includeDirs });
+  try {
+    const before = await analyzeCircuit({ ...base, source: old.source, includeDirs: old.includeDirs });
+    return diffAnalyses({ ...before, source: old.label }, { ...after, source: resolve(opts.after) }, diffOpts);
+  } finally {
+    await old.cleanup();
+  }
 }

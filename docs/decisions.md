@@ -127,3 +127,13 @@ Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from 
 - **Rows rank by |Δ non-linear|,** then |Δ total|, then depth, then key, the same priority as the breakdown. Percents are `null` when the before side is 0.
 - **The summary's "biggest change" skips the root** (`main`, or main's template). The root always carries the whole change.
 - **Both sides must use the same optimization level;** otherwise the deltas would mostly measure the optimizer.
+
+## 2026-12-04: Comparing against a git ref (`packages/core/src/git`)
+
+- **`git archive` into a temp dir, not `git worktree add` or `git checkout`.** Neither the user's working copy, nor the index, nor the worktree list changes, and a crash leaves at most a temp dir behind. The cost: files marked `export-ignore` in `.gitattributes` are missing from the materialized tree.
+- **The ref is validated before git sees it.** An empty ref or one starting with `-` is rejected, which blocks option injection such as `--output=...`. The ref is then resolved to a commit with `rev-parse --verify --end-of-options <ref>^{commit}`, and only that SHA is passed on.
+- **The whole repository is archived,** because circuits include files across directories. The tool targets circuit repositories, so this is an acceptable size.
+- **Include dirs:**
+  - A dir inside the repository is remapped into the materialized tree when it exists there, so a project's own `-l circuits/lib` uses the old version.
+  - Other dirs stay unchanged. `node_modules/circomlib` is usually untracked, so the current install is used.
+- **The working-copy file may be missing;** only its directory has to exist. This allows diffing a file you deleted against HEAD later. Errors are `GitRefError`s with the cause: not a repository, unknown ref, or file absent at the ref.
