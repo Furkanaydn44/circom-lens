@@ -1,0 +1,187 @@
+/** Compare two analyses of a circuit: total deltas plus a ranked, bounded list of changed components or templates. */
+import type { Analysis, CircuitTotals } from "../breakdown/index.js";
+import type { Optimization } from "../circom/index.js";
+import { CircomLensError } from "../errors.js";
+import { groupTemplates, templateLabel } from "../templates/index.js";
+import type { ComponentNode } from "../tree/index.js";
+
+export interface DiffSide {
+  instances: number;
+  self: number;
+  cumulative: number;
+  nonLinear: number;
+}
+
+export interface DiffRow {
+  /** Instance path, or template name. */
+  key: string;
+  /** null for template rows. */
+  depth: number | null;
+  status: "added" | "removed" | "changed";
+  before: DiffSide | null;
+  after: DiffSide | null;
+  /** after.nonLinear - before.nonLinear; a missing side counts as 0. */
+  deltaNonLinear: number;
+  /** Same, for cumulative. */
+  delta: number;
+}
+
+export interface DiffResult {
+  summary: string;
+  attribution: "heuristic";
+  optimization: Optimization;
+  groupBy: "instance" | "template";
+  before: { source: string; totals: CircuitTotals };
+  after: { source: string; totals: CircuitTotals };
+  totalDelta: {
+    constraints: number;
+    nonLinear: number;
+    /** delta / before * 100, one decimal; null when before is 0. */
+    constraintsPercent: number | null;
+    nonLinearPercent: number | null;
+  };
+  rows: DiffRow[];
+  truncated: boolean;
+  omittedRows: number;
+}
+
+export interface DiffOptions {
+  /** Maximum rows; default 15. */
+  topN?: number;
+  /** Deepest component level shown for instance rows ("main" is 0); default 3. */
+  maxDepth?: number;
+  groupBy?: "instance" | "template";
+}
+
+interface Entry {
+  depth: number | null;
+  side: DiffSide;
+}
+
+function instanceEntries(tree: ComponentNode): Map<string, Entry> {
+  const out = new Map<string, Entry>();
+  const visit = (n: ComponentNode) => {
+    out.set(n.path, {
+      depth: n.depth,
+      side: { instances: 1, self: n.self, cumulative: n.cumulative, nonLinear: n.cumulativeNonLinear },
+    });
+    n.children.forEach(visit);
+  };
+  visit(tree);
+  return out;
+}
+
+function templateEntries(analysis: Analysis): Map<string, Entry> {
+  const out = new Map<string, Entry>();
+  for (const r of groupTemplates(analysis, "name")) {
+    out.set(r.template, {
+      depth: null,
+      side: { instances: r.instances, self: r.self, cumulative: r.cumulative, nonLinear: r.nonLinear },
+    });
+  }
+  return out;
+}
+
+function sameSide(a: DiffSide, b: DiffSide): boolean {
+  return a.instances === b.instances && a.self === b.self && a.cumulative === b.cumulative && a.nonLinear === b.nonLinear;
+}
+
+/** "+5", "−3" (U+2212), "0". */
+function signed(n: number): string {
+  return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0";
+}
+
+function percentOf(delta: number, before: number): number | null {
+  return before === 0 ? null : Math.round((delta / before) * 1000) / 10;
+}
+
+function change(label: string, before: number, after: number): string {
+  const p = percentOf(after - before, before);
+  const pct = p === null ? "" : `, ${signed(p)}%`;
+  return `${label} ${before} → ${after} (${signed(after - before)}${pct})`;
+}
+
+function byRank(a: DiffRow, b: DiffRow): number {
+  return (
+    Math.abs(b.deltaNonLinear) - Math.abs(a.deltaNonLinear) ||
+    Math.abs(b.delta) - Math.abs(a.delta) ||
+    (a.depth ?? Infinity) - (b.depth ?? Infinity) ||
+    (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+  );
+}
+
+/** Diff two analyses of the same optimization level, by instance path or by template name. */
+export function diffAnalyses(before: Analysis, after: Analysis, opts: DiffOptions = {}): DiffResult {
+  const topN = opts.topN ?? 15;
+  const maxDepth = opts.maxDepth ?? 3;
+  const groupBy = opts.groupBy ?? "instance";
+  if (!Number.isInteger(topN) || topN < 1) throw new RangeError(`topN must be an integer >= 1, got ${topN}`);
+  if (!Number.isInteger(maxDepth) || maxDepth < 0) {
+    throw new RangeError(`maxDepth must be an integer >= 0, got ${maxDepth}`);
+  }
+  if (before.optimization !== after.optimization) {
+    throw new CircomLensError(
+      `cannot diff an ${before.optimization} analysis against an ${after.optimization} analysis; ` +
+        "compile both at the same level",
+    );
+  }
+
+  const entries = (a: Analysis) => (groupBy === "template" ? templateEntries(a) : instanceEntries(a.tree));
+  const b = entries(before);
+  const a = entries(after);
+  const changed: DiffRow[] = [];
+  for (const key of new Set([...b.keys(), ...a.keys()])) {
+    const pre = b.get(key);
+    const post = a.get(key);
+    if (pre !== undefined && post !== undefined && sameSide(pre.side, post.side)) continue;
+    const status = pre === undefined ? "added" : post === undefined ? "removed" : "changed";
+    changed.push({
+      key,
+      depth: (post ?? pre)!.depth,
+      status,
+      before: pre?.side ?? null,
+      after: post?.side ?? null,
+      deltaNonLinear: (post?.side.nonLinear ?? 0) - (pre?.side.nonLinear ?? 0),
+      delta: (post?.side.cumulative ?? 0) - (pre?.side.cumulative ?? 0),
+    });
+  }
+  changed.sort(byRank);
+  const rows = changed.filter((r) => r.depth === null || r.depth <= maxDepth).slice(0, topN);
+
+  const bt = before.totals;
+  const at = after.totals;
+  const opt = before.optimization;
+  let summary: string;
+  if (changed.length === 0) {
+    summary = `no constraint changes (${bt.nonLinear} non-linear, ${bt.constraints} total) at ${opt}`;
+  } else {
+    // The root (main, or main's template) always carries the total change; name what is below it.
+    const rootKeys = new Set(["main"]);
+    if (groupBy === "template") {
+      for (const x of [before, after]) rootKeys.add(templateLabel(x, x.tree.templateId));
+    }
+    const top = changed.find((r) => !rootKeys.has(r.key)) ?? changed[0]!;
+    const what = top.deltaNonLinear !== 0 ? `${signed(top.deltaNonLinear)} non-linear` : `${signed(top.delta)} total`;
+    summary =
+      `${change("non-linear", bt.nonLinear, at.nonLinear)}; ${change("total", bt.constraints, at.constraints)} ` +
+      `at ${opt}; biggest change: ${top.key} (${what})`;
+  }
+
+  return {
+    summary: `${summary} [heuristic attribution]`,
+    attribution: "heuristic",
+    optimization: opt,
+    groupBy,
+    before: { source: before.source, totals: bt },
+    after: { source: after.source, totals: at },
+    totalDelta: {
+      constraints: at.constraints - bt.constraints,
+      nonLinear: at.nonLinear - bt.nonLinear,
+      constraintsPercent: percentOf(at.constraints - bt.constraints, bt.constraints),
+      nonLinearPercent: percentOf(at.nonLinear - bt.nonLinear, bt.nonLinear),
+    },
+    rows,
+    truncated: changed.length > rows.length,
+    omittedRows: changed.length - rows.length,
+  };
+}

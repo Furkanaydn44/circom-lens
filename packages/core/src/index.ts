@@ -37,6 +37,7 @@ export {
 } from "./breakdown/index.js";
 export {
   NO_TEMPLATE,
+  templateLabel,
   groupTemplates,
   resolveTemplateNames,
   templateBreakdown,
@@ -49,3 +50,10 @@ export {
   type GasEstimate,
   type ProofSystem,
 } from "./cost/index.js";
+export {
+  diffAnalyses,
+  type DiffOptions,
+  type DiffResult,
+  type DiffRow,
+  type DiffSide,
+} from "./diff/index.js";

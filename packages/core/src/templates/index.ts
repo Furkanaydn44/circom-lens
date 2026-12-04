@@ -90,7 +90,8 @@ export interface TemplateBreakdownResult {
   unnamedTemplates: number;
 }
 
-function labelOf(analysis: Analysis, templateId: number | null): string {
+/** Display name of a template id: its resolved name, `template#<id>`, or NO_TEMPLATE for null. */
+export function templateLabel(analysis: Analysis, templateId: number | null): string {
   if (templateId === null) return NO_TEMPLATE;
   return analysis.templateNames.get(templateId) ?? `template#${templateId}`;
 }
@@ -100,7 +101,7 @@ export function groupTemplates(analysis: Analysis, key: "id" | "name"): Template
   const { totals } = analysis;
   const groups = new Map<string, TemplateRow>();
   const keyOf = (n: ComponentNode) =>
-    key === "name" || n.templateId === null ? labelOf(analysis, n.templateId) : `#${n.templateId}`;
+    key === "name" || n.templateId === null ? templateLabel(analysis, n.templateId) : `#${n.templateId}`;
 
   const active = new Map<string, number>();
   const visit = (n: ComponentNode): void => {
@@ -108,7 +109,7 @@ export function groupTemplates(analysis: Analysis, key: "id" | "name"): Template
     let row = groups.get(k);
     if (row === undefined) {
       row = {
-        template: labelOf(analysis, n.templateId),
+        template: templateLabel(analysis, n.templateId),
         templateId: n.templateId,
         instances: 0,
         self: 0,

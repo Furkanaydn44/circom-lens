@@ -118,3 +118,12 @@ Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from 
 - **The tip about hashing public signals** appears only when n > 1. It states the n = 1 estimate and says that the hash costs extra constraints.
 - **`cost <file.circom>`** compiles the circuit and reads the public signal count from the `.r1cs` header. It does not run the full analysis, because names and attribution are not needed.
 - **The CLI is split into command modules** (`commands/*.ts`), each with its own usage text and option set. `run.ts` dispatches on the first argument and maps errors to exit codes.
+
+## 2026-12-04: Diffing two analyses (`packages/core/src/diff`)
+
+- **Instance rows match by path.** A moved or renamed component shows as `removed` plus `added`, and the totals stay exact.
+- **Template rows match by name, not by id.** Template ids are not stable between compiles; name-mode groups merge parameter variants. An unnamed template (`template#<id>`) can therefore mismatch across versions.
+- **Unchanged rows are left out.** A row is kept when it is added or removed, or when any of `self`, `cumulative`, non-linear or instance count differs.
+- **Rows rank by |Δ non-linear|,** then |Δ total|, then depth, then key, the same priority as the breakdown. Percents are `null` when the before side is 0.
+- **The summary's "biggest change" skips the root** (`main`, or main's template). The root always carries the whole change.
+- **Both sides must use the same optimization level;** otherwise the deltas would mostly measure the optimizer.
