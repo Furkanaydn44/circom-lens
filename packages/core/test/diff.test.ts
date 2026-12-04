@@ -134,6 +134,13 @@ describe("diffAnalyses", () => {
     expect(d.summary).toContain("biggest change: Poseidon (+2 non-linear)");
   });
 
+  test("template mode carries both sides' name issues, deduplicated; instance mode carries none", () => {
+    const before = { ...BEFORE, templateNameIssues: ["a", "b"] };
+    const after = { ...AFTER, templateNameIssues: ["b", "c"] };
+    expect(diffAnalyses(before, after, { groupBy: "template" }).templateNameIssues).toEqual(["a", "b", "c"]);
+    expect(diffAnalyses(before, after).templateNameIssues).toEqual([]);
+  });
+
   test("rejects analyses at different optimization levels", () => {
     const o1 = analysis(AFTER.tree, { optimization: "O1" });
     expect(() => diffAnalyses(BEFORE, o1)).toThrow(CircomLensError);

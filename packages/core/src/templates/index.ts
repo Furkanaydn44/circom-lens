@@ -17,6 +17,14 @@ export function resolveTemplateNames(
   index: ComponentIndex,
   scan: SourceScan,
 ): { names: Map<number, string>; issues: string[] } {
+  const issues = [...scan.issues];
+  const explained = new Set<string>(); // one issue per (parent template, variable)
+  const explain = (parent: string, variable: string, text: string) => {
+    const key = `${parent}\0${variable}`;
+    if (explained.has(key)) return;
+    explained.add(key);
+    issues.push(text);
+  };
   const byPath = new Map<string, string | null>();
   const nameOf = (path: string): string | null => {
     const known = byPath.get(path);
@@ -30,11 +38,20 @@ export function resolveTemplateNames(
       const variable = segment.replace(/\[.*$/, "");
       const vars = parent === null ? undefined : scan.templates.get(parent);
       const candidates = vars?.get(variable);
-      if (candidates !== undefined) name = candidates.length === 1 ? candidates[0]! : null;
-      else if (parent !== null) {
+      if (candidates !== undefined) {
+        if (candidates.length === 1) name = candidates[0]!;
+        else {
+          explain(
+            parent!,
+            variable,
+            `"${variable}" in template ${parent} is assigned several templates: ${candidates.join(", ")} (e.g. ${path})`,
+          );
+        }
+      } else if (parent !== null) {
         // Anonymous components in a loop carry an index too: `Mul_24_471[0]`.
         const anon = ANONYMOUS_RE.exec(variable);
         if (anon !== null && scan.templates.has(anon[1]!)) name = anon[1]!;
+        else explain(parent, variable, `no component assignment for "${variable}" found in template ${parent} (e.g. ${path})`);
       }
     }
     byPath.set(path, name);
@@ -42,7 +59,6 @@ export function resolveTemplateNames(
   };
 
   const seen = new Map<number, string | null>(); // null = conflicting names
-  const issues = [...scan.issues];
   for (const [path, { templateId }] of index.instances) {
     if (splitPath(path)[0] !== ROOT) continue;
     const name = nameOf(path);
@@ -89,6 +105,8 @@ export interface TemplateBreakdownResult {
   omittedRows: number;
   /** Groups whose name could not be resolved. */
   unnamedTemplates: number;
+  /** Why some names could not be resolved (bounded). */
+  templateNameIssues: string[];
 }
 
 /** Display name of a template id: its resolved name, `template#<id>`, or NO_TEMPLATE for null. */
@@ -188,5 +206,6 @@ export function templateBreakdown(analysis: Analysis, opts: { topN?: number } = 
     truncated: all.length > rows.length,
     omittedRows: all.length - rows.length,
     unnamedTemplates,
+    templateNameIssues: analysis.templateNameIssues,
   };
 }

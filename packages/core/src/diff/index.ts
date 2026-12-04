@@ -46,6 +46,8 @@ export interface DiffResult {
   rows: DiffRow[];
   truncated: boolean;
   omittedRows: number;
+  /** Template mode: why some names could not be resolved, both sides, deduplicated (at most 10). Empty otherwise. */
+  templateNameIssues: string[];
 }
 
 export interface DiffOptions {
@@ -186,6 +188,10 @@ export function diffAnalyses(before: Analysis, after: Analysis, opts: DiffOption
     rows,
     truncated: changed.length > rows.length,
     omittedRows: changed.length - rows.length,
+    templateNameIssues:
+      groupBy === "template"
+        ? [...new Set([...before.templateNameIssues, ...after.templateNameIssues])].slice(0, 10)
+        : [],
   };
 }
 

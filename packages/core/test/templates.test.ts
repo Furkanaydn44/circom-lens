@@ -77,6 +77,15 @@ describe("resolveTemplateNames", () => {
     expect(issues).toEqual(["templateId 7 resolves to both A and B"]);
   });
 
+  test("explains an unresolved component once per template and variable", () => {
+    const s = scan("T", { T: { m: ["A", "B"] }, A: {}, B: {} });
+    const { issues } = resolveTemplateNames(index({ main: 5, "main.x[0]": 4, "main.x[1]": 4, "main.m": 7 }), s);
+    expect(issues).toEqual([
+      'no component assignment for "x" found in template T (e.g. main.x[0])',
+      '"m" in template T is assigned several templates: A, B (e.g. main.m)',
+    ]);
+  });
+
   test("scan issues are carried into the resolution issues", () => {
     const s = scan("T", { T: {} }, ['include "x.circom" from /a/main.circom not found']);
     expect(resolveTemplateNames(index({ main: 5 }), s).issues).toEqual([
@@ -184,6 +193,11 @@ describe("templateBreakdown", () => {
     expect(result.summary).toBe(
       "3 templates; heaviest: template#5 ×1 (50% of non-linear) at O0; 2 unnamed [heuristic attribution]",
     );
+  });
+
+  test("carries the analysis's templateNameIssues into the result", () => {
+    const a = { ...analysis(node("main", 0, 1), { 0: "T" }), templateNameIssues: ["why"] };
+    expect(templateBreakdown(a).templateNameIssues).toEqual(["why"]);
   });
 
   test("rejects a topN below 1", () => {

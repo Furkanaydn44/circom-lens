@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
@@ -208,6 +210,35 @@ describe.skipIf(!hasCircom)("breakdown", () => {
     expect(mul.trim().split(/\s+/)[1]).toBe("4");
     expect(r.stdout).toMatch(/^4 templates; heaviest: /m);
     expect(r.stdout).toContain("% = share of non-linear constraints.");
+  });
+
+  test("--by template --json explains unnamed templates in templateNameIssues", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "circom-lens-cli-"));
+    try {
+      const file = join(dir, "c.circom");
+      await writeFile(
+        file,
+        `pragma circom 2.2.0;
+template Sq() { signal input a; signal output b; b <== a * a; }
+template T() {
+  signal input x;
+  signal output y;
+  var idx[2] = [1, 0];
+  component c[2];
+  for (var i = 0; i < 2; i++) { c[idx[i]] = Sq(); c[idx[i]].a <== x; }
+  y <== c[0].b + c[1].b;
+}
+component main = T();
+`,
+      );
+      const r = await cli(["breakdown", file, "--by", "template", "--json"]);
+      expect(r.code).toBe(0);
+      const result = JSON.parse(r.stdout) as { unnamedTemplates: number; templateNameIssues: string[] };
+      expect(result.unnamedTemplates).toBe(1);
+      expect(result.templateNameIssues).toEqual(['no component assignment for "c" found in template T (e.g. main.c[0])']);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   test("--by template --json prints the template breakdown", async () => {
