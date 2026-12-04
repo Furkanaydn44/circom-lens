@@ -3,13 +3,16 @@ import { CircomLensError } from "@circom-lens/core";
 import { UsageError, reportError, type Command, type Io } from "./args.js";
 import { breakdown } from "./commands/breakdown.js";
 import { cost } from "./commands/cost.js";
+import { diff } from "./commands/diff.js";
 
 export type { Io } from "./args.js";
 
-const COMMANDS: Record<string, Command> = { breakdown, cost };
+const COMMANDS: Record<string, Command> = { breakdown, diff, cost };
 
 const USAGE = `Usage:
   circom-lens breakdown <file.circom> [options]
+  circom-lens diff <before.circom> <after.circom> [options]
+  circom-lens diff <file.circom> --ref <git-ref> [options]
   circom-lens cost --system <groth16|fflonk|plonk> (--public-inputs N | <file.circom>) [options]
 
 Run "circom-lens <command> --help" for a command's options.

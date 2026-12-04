@@ -1,4 +1,4 @@
-import type { BreakdownResult, GasEstimate, TemplateBreakdownResult } from "@circom-lens/core";
+import type { BreakdownResult, DiffResult, GasEstimate, TemplateBreakdownResult } from "@circom-lens/core";
 
 const FOOTER_O0 =
   "% = share of non-linear constraints. At O0, TOTAL includes linear constraints that O1/O2 builds mostly remove.";
@@ -94,5 +94,32 @@ export function formatCost(estimate: GasEstimate): string {
   for (const a of estimate.assumptions) out.push(`- ${a}`);
   for (const t of estimate.tips) out.push(`tip: ${t}`);
   out.push("");
+  return out.join("\n");
+}
+
+/** "+5", "−3" (U+2212), "0". */
+function signed(n: number): string {
+  return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0";
+}
+
+/** Plain-text diff: changed rows in rank order, then the summary. */
+export function formatDiffTable(result: DiffResult): string {
+  const cells = result.rows.map((r) => [
+    r.key,
+    r.before === null ? "-" : String(r.before.nonLinear),
+    r.after === null ? "-" : String(r.after.nonLinear),
+    signed(r.deltaNonLinear),
+    signed(r.delta),
+    r.status === "changed" ? "" : r.status,
+  ]);
+  const first = result.groupBy === "template" ? "TEMPLATE" : "COMPONENT";
+  const header = [first, "NL BEFORE", "NL AFTER", "Δ NL", "Δ TOTAL", "STATUS"];
+  const out = cells.length === 0 ? [] : [...table(header, cells, new Set([0, 5])), ""];
+  out.push(result.summary);
+  if (result.truncated) {
+    const hint = result.groupBy === "template" ? "--top" : "--top or --depth";
+    out.push(`${result.omittedRows} more changed rows not shown (raise ${hint} to see them).`);
+  }
+  out.push("Attribution is heuristic; deltas compare the same optimization level on both sides.", "");
   return out.join("\n");
 }

@@ -29,9 +29,10 @@ describe("help", () => {
     expect(r.code).toBe(0);
     expect(r.stdout).toContain("circom-lens breakdown");
     expect(r.stdout).toContain("circom-lens cost");
+    expect(r.stdout).toContain("circom-lens diff");
   });
 
-  test.each(["breakdown", "cost"])("%s --help prints that command's usage", async (command) => {
+  test.each(["breakdown", "cost", "diff"])("%s --help prints that command's usage", async (command) => {
     const r = await cli([command, "--help"]);
     expect(r.code).toBe(0);
     expect(r.stdout).toContain(`circom-lens ${command} `);
@@ -68,6 +69,19 @@ describe("cost", () => {
     [["cost", "x.circom", "--system", "groth16", "--public-inputs", "2"]],
   ])("%j is a usage error", async (argv) => {
     expect((await cli(argv)).code).toBe(2);
+  });
+});
+
+describe("diff usage errors", () => {
+  test.each([
+    [["diff", "a.circom"]],
+    [["diff", "a.circom", "b.circom", "c.circom"]],
+    [["diff", "a.circom", "b.circom", "--ref", "HEAD"]],
+    [["diff", "a.circom", "b.circom", "--by", "foo"]],
+  ])("%j is a usage error", async (argv) => {
+    const r = await cli(argv);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain("circom-lens diff ");
   });
 });
 
@@ -202,5 +216,39 @@ describe.skipIf(!hasCircom)("breakdown", () => {
     const result = JSON.parse(r.stdout) as { groupBy: string; rows: { template: string }[] };
     expect(result.groupBy).toBe("template");
     expect(result.rows.map((x) => x.template)).toContain("Pick");
+  });
+
+  test("diff prints a ranked table of changed components", async () => {
+    const r = await cli(["diff", MULTIPLIER, NESTED]);
+    expect(r.code).toBe(0);
+    const lines = r.stdout.split("\n");
+    expect(lines[0]!.trim().split(/\s{2,}/)).toEqual(["COMPONENT", "NL BEFORE", "NL AFTER", "Δ NL", "Δ TOTAL", "STATUS"]);
+    expect(r.stdout).toMatch(/^non-linear \d+ → \d+ /m);
+    expect(r.stdout).toMatch(/^main\.m\s+-\s+\d+\s+\+\d+\s+\+\d+\s+added$/m);
+    expect(r.stdout).toContain("Attribution is heuristic; deltas compare the same optimization level on both sides.");
+  });
+
+  test("diff with no changes prints only the summary, no empty table", async () => {
+    const r = await cli(["diff", NESTED, NESTED]);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(/^no constraint changes \(1 non-linear, 4 total\) at O0/);
+  });
+
+  test("diff --by template labels the first column TEMPLATE", async () => {
+    const r = await cli(["diff", MULTIPLIER, NESTED, "--by", "template"]);
+    expect(r.code).toBe(0);
+    expect(r.stdout.split("\n")[0]).toMatch(/^TEMPLATE\s/);
+  });
+
+  test("diff --json prints the diff result", async () => {
+    const r = await cli(["diff", MULTIPLIER, NESTED, "--json"]);
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.stdout)).toMatchObject({ groupBy: "instance", optimization: "O0" });
+  });
+
+  test("diff --ref with an unknown ref exits 1", async () => {
+    const r = await cli(["diff", NESTED, "--ref", "no-such-ref-xyz"]);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain('unknown git ref "no-such-ref-xyz"');
   });
 });
