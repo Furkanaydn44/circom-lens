@@ -9,6 +9,7 @@ import { run } from "../src/run.js";
 const FIXTURES = join(import.meta.dirname, "..", "..", "core", "test", "fixtures", "circom");
 const NESTED = join(FIXTURES, "nested.circom");
 const ARRAYS = join(FIXTURES, "arrays.circom");
+const TEMPLATES = join(FIXTURES, "templates.circom");
 
 async function cli(argv: string[], env: Record<string, string | undefined> = process.env) {
   let stdout = "";
@@ -34,6 +35,12 @@ describe("usage errors", () => {
 
   test("two optimization flags exit 2", async () => {
     expect((await cli(["breakdown", NESTED, "--O0", "--O2"])).code).toBe(2);
+  });
+
+  test("an unknown --by value exits 2", async () => {
+    const r = await cli(["breakdown", NESTED, "--by", "foo"]);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('--by must be "instance" or "template"');
   });
 
   test("a missing circuit argument exits 2", async () => {
@@ -121,5 +128,24 @@ describe.skipIf(!hasCircom)("breakdown", () => {
     const r = await cli(["breakdown", broken]);
     expect(r.code).toBe(1);
     expect(r.stderr).toMatch(/broken\.circom:6:5: error\[P1012\]: illegal expression/);
+  });
+
+  test("--by template prints one row per template instantiation", async () => {
+    const r = await cli(["breakdown", TEMPLATES, "--by", "template"]);
+    expect(r.code).toBe(0);
+    const lines = r.stdout.split("\n");
+    expect(lines[0]!.trim().split(/\s+/)).toEqual(["TEMPLATE", "INSTANCES", "NON-LINEAR", "%", "TOTAL", "SELF", "EXAMPLE"]);
+    const mul = lines.find((l) => l.startsWith("Mul "))!;
+    expect(mul.trim().split(/\s+/)[1]).toBe("4");
+    expect(r.stdout).toMatch(/^4 templates; heaviest: /m);
+    expect(r.stdout).toContain("% = share of non-linear constraints.");
+  });
+
+  test("--by template --json prints the template breakdown", async () => {
+    const r = await cli(["breakdown", TEMPLATES, "--by", "template", "--json"]);
+    expect(r.code).toBe(0);
+    const result = JSON.parse(r.stdout) as { groupBy: string; rows: { template: string }[] };
+    expect(result.groupBy).toBe("template");
+    expect(result.rows.map((x) => x.template)).toContain("Pick");
   });
 });

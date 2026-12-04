@@ -1,4 +1,4 @@
-import type { BreakdownResult } from "@circom-lens/core";
+import type { BreakdownResult, TemplateBreakdownResult } from "@circom-lens/core";
 
 const FOOTER_O0 =
   "% = share of non-linear constraints. At O0, TOTAL includes linear constraints that O1/O2 builds mostly remove.";
@@ -32,6 +32,21 @@ function treeOrder(rows: readonly Row[]): Row[] {
   return out;
 }
 
+/** Align columns: the ones in `leftAligned` are padded on the right, numbers on the left. */
+function table(header: string[], cells: string[][], leftAligned: ReadonlySet<number>): string[] {
+  const widths = header.map((h, i) => Math.max(h.length, ...cells.map((c) => c[i]!.length)));
+  const line = (c: string[]) =>
+    c
+      .map((cell, i) => (leftAligned.has(i) ? cell.padEnd(widths[i]!) : cell.padStart(widths[i]!)))
+      .join("  ")
+      .trimEnd();
+  return [line(header), ...cells.map(line)];
+}
+
+function footer(optimization: string): string {
+  return optimization === "O0" ? FOOTER_O0 : FOOTER_OTHER;
+}
+
 /** Plain-text table: components in tree order, indented by depth, numbers right-aligned. */
 export function formatBreakdownTable(result: BreakdownResult): string {
   const cells = treeOrder(result.rows).map((r) => [
@@ -42,15 +57,33 @@ export function formatBreakdownTable(result: BreakdownResult): string {
     String(r.self),
   ]);
   const header = ["COMPONENT", "NON-LINEAR", "%", "TOTAL", "SELF"];
-  const widths = header.map((h, i) => Math.max(h.length, ...cells.map((c) => c[i]!.length)));
-  const line = (c: string[]) =>
-    c.map((cell, i) => (i === 0 ? cell.padEnd(widths[i]!) : cell.padStart(widths[i]!))).join("  ");
-
-  const out = [line(header), ...cells.map(line), ""];
+  const out = [...table(header, cells, new Set([0])), ""];
   out.push(result.summary);
   if (result.truncated) {
     out.push(`${result.omittedRows} more components not shown (raise --top or --depth to see them).`);
   }
-  out.push(result.optimization === "O0" ? FOOTER_O0 : FOOTER_OTHER, "");
+  out.push(footer(result.optimization), "");
+  return out.join("\n");
+}
+
+/** Plain-text table: template groups in rank order. */
+export function formatTemplateTable(result: TemplateBreakdownResult): string {
+  const cells = result.rows.map((r) => [
+    r.template,
+    String(r.instances),
+    String(r.nonLinear),
+    r.percent.toFixed(1),
+    String(r.cumulative),
+    String(r.self),
+    r.example,
+  ]);
+  const header = ["TEMPLATE", "INSTANCES", "NON-LINEAR", "%", "TOTAL", "SELF", "EXAMPLE"];
+  const out = [...table(header, cells, new Set([0, 6])), ""];
+  out.push(result.summary);
+  if (result.truncated) out.push(`${result.omittedRows} more templates not shown (raise --top to see them).`);
+  if (result.unnamedTemplates > 0) {
+    out.push("Unnamed templates show as template#<id>; see templateNameIssues in --json.");
+  }
+  out.push(footer(result.optimization), "");
   return out.join("\n");
 }

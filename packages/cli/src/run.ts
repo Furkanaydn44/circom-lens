@@ -5,10 +5,11 @@ import {
   CompileError,
   analyzeCircuit,
   constraintBreakdown,
+  templateBreakdown,
   type Optimization,
 } from "@circom-lens/core";
 
-import { formatBreakdownTable } from "./format.js";
+import { formatBreakdownTable, formatTemplateTable } from "./format.js";
 
 export interface Io {
   stdout(text: string): void;
@@ -23,6 +24,8 @@ Options:
   --O0 | --O1 | --O2   circom optimization level (default --O0, most faithful attribution)
   --top N              show at most N components (default 15)
   --depth N            show components down to depth N, main = 0 (default 3)
+  --by instance|template
+                       group by component instance (default) or by template
   -l, --include DIR    add an include path for circom (repeatable)
   --json               print the result as JSON
   -h, --help           show this help
@@ -51,6 +54,7 @@ function parse(argv: readonly string[]) {
         O2: { type: "boolean" },
         top: { type: "string" },
         depth: { type: "string" },
+        by: { type: "string" },
         include: { type: "string", short: "l", multiple: true },
         json: { type: "boolean" },
         help: { type: "boolean", short: "h" },
@@ -72,12 +76,15 @@ function parse(argv: readonly string[]) {
   const levels = (["O0", "O1", "O2"] as const).filter((o) => values[o]);
   if (levels.length > 1) throw new UsageError("use only one of --O0, --O1, --O2");
   const optimization: Optimization = levels[0] ?? "O0";
+  const by = values.by ?? "instance";
+  if (by !== "instance" && by !== "template") throw new UsageError(`--by must be "instance" or "template", got "${by}"`);
 
   return {
     help: false as const,
     source,
     optimization,
     includeDirs: values.include ?? [],
+    by,
     json: values.json ?? false,
     topN: integerOption("top", values.top, 1),
     maxDepth: integerOption("depth", values.depth, 0),
@@ -121,6 +128,12 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     });
     const breakdownOpts: { topN?: number; maxDepth?: number } = {};
     if (args.topN !== undefined) breakdownOpts.topN = args.topN;
+    if (args.by === "template") {
+      // --depth does not apply to template groups.
+      const result = templateBreakdown(analysis, breakdownOpts);
+      io.stdout(args.json ? `${JSON.stringify(result, null, 2)}\n` : formatTemplateTable(result));
+      return 0;
+    }
     if (args.maxDepth !== undefined) breakdownOpts.maxDepth = args.maxDepth;
     const result = constraintBreakdown(analysis, breakdownOpts);
     io.stdout(args.json ? `${JSON.stringify(result, null, 2)}\n` : formatBreakdownTable(result));
