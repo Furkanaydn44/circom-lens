@@ -8,6 +8,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   CircomLensError,
+  CompileError,
   compareCircuits,
   diffAnalyses,
   type Analysis,
@@ -231,6 +232,32 @@ describe.skipIf(!hasCircomAndGit)("compareCircuits", () => {
       const d = await compareCircuits({ after: file, gitRef: "HEAD" });
       expect(d.totalDelta.constraints).toBeGreaterThan(0);
       expect(d.before.source).toBe("c.circom@HEAD");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a compile error on the ref side names the ref, not a deleted temp path", async () => {
+    const root = await mkdtemp(join(tmpdir(), "circom-lens-cmp-"));
+    try {
+      const git = (...args: string[]) =>
+        exec("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args]);
+      await git("init", "-q");
+      const file = join(root, "c.circom");
+      await writeFile(file, "pragma circom 2.0.0;\ntemplate T() { signal input a; a === ; }\ncomponent main = T();\n");
+      await git("add", "-A");
+      await git("commit", "-q", "-m", "broken");
+      await copyFile(join(FIXTURES, "multiplier.circom"), file);
+
+      const err = await compareCircuits({ after: file, gitRef: "HEAD" }).then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(CompileError);
+      const compileError = err as CompileError;
+      expect(compileError.message).toContain("HEAD:c.circom");
+      expect(compileError.message).not.toContain("circom-lens-ref-");
+      expect(compileError.diagnostics.every((d) => d.file === null || !d.file.includes("circom-lens-ref-"))).toBe(true);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

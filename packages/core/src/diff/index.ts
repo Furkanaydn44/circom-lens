@@ -1,9 +1,9 @@
 /** Compare two analyses of a circuit: total deltas plus a ranked, bounded list of changed components or templates. */
-import { resolve } from "node:path";
+import { resolve, sep } from "node:path";
 
 import { analyzeCircuit, type Analysis, type CircuitTotals } from "../breakdown/index.js";
 import type { Optimization } from "../circom/index.js";
-import { CircomLensError } from "../errors.js";
+import { CircomLensError, CompileError } from "../errors.js";
 import { materializeAtRef } from "../git/index.js";
 import { groupTemplates, parseAnonymous, templateLabel } from "../templates/index.js";
 import type { ComponentNode } from "../tree/index.js";
@@ -255,8 +255,20 @@ export async function compareCircuits(opts: CompareOptions): Promise<DiffResult>
     return diffAnalyses(before, after, diffOpts);
   }
   const old = await materializeAtRef({ source: opts.after, ref: opts.gitRef, includeDirs });
+  // Errors on the ref side name "<ref>:<path>", not a temp path that is gone by the time they are read.
+  const unmap = (text: string) => text.split(`${old.tree}${sep}`).join(`${opts.gitRef}:`);
   try {
-    const before = await analyzeCircuit({ ...base, source: old.source, includeDirs: old.includeDirs });
+    let before: Analysis;
+    try {
+      before = await analyzeCircuit({ ...base, source: old.source, includeDirs: old.includeDirs });
+    } catch (err) {
+      if (err instanceof CompileError) {
+        const diagnostics = err.diagnostics.map((d) => ({ ...d, file: d.file === null ? null : unmap(d.file) }));
+        throw new CompileError(unmap(err.message), diagnostics);
+      }
+      if (err instanceof CircomLensError) err.message = unmap(err.message);
+      throw err;
+    }
     return diffAnalyses({ ...before, source: old.label }, { ...after, source: resolve(opts.after) }, diffOpts);
   } finally {
     await old.cleanup();

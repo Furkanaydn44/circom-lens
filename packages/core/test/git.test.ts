@@ -118,4 +118,35 @@ describe.skipIf(!hasGit)("materializeAtRef", () => {
     await m.cleanup();
     expect(existsSync(m.source)).toBe(false);
   });
+
+  test("includes submodule contents as committed at the ref", async () => {
+    const lib = await repo({ "circuits/b.circom": "lib v1" });
+    const root = await repo({ "main.circom": "main" });
+    const git = (...args: string[]) =>
+      exec("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "protocol.file.allow=always", ...args]);
+    await git("submodule", "add", "-q", lib, "circomlib");
+    await git("commit", "-q", "-m", "add lib");
+    await writeFile(join(root, "circomlib", "circuits", "b.circom"), "lib v2 (uncommitted)");
+
+    const m = await materializeAtRef({ source: join(root, "main.circom"), ref: "HEAD" });
+    try {
+      expect(await readFile(join(m.tree, "circomlib", "circuits", "b.circom"), "utf8")).toBe("lib v1");
+    } finally {
+      await m.cleanup();
+    }
+  });
+
+  test("a submodule that is not checked out is a GitRefError naming it", async () => {
+    const lib = await repo({ "b.circom": "lib v1" });
+    const root = await repo({ "main.circom": "main" });
+    const git = (...args: string[]) =>
+      exec("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "protocol.file.allow=always", ...args]);
+    await git("submodule", "add", "-q", lib, "circomlib");
+    await git("commit", "-q", "-m", "add lib");
+    await git("submodule", "deinit", "-q", "-f", "circomlib");
+
+    await expect(materializeAtRef({ source: join(root, "main.circom"), ref: "HEAD" })).rejects.toThrow(
+      /submodule circomlib is not checked out/,
+    );
+  });
 });

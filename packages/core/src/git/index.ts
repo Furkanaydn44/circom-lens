@@ -4,13 +4,15 @@
  * run through execFile with argument arrays; the ref is validated before use.
  */
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, realpath, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, stat, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { CircomLensError, GitRefError } from "../errors.js";
 
 export interface Materialized {
+  /** Root of the materialized repository tree (a temp dir, removed by cleanup). */
+  tree: string;
   /** The circuit inside the materialized tree. */
   source: string;
   /** Include dirs inside the repository, remapped into the tree when they exist there. */
@@ -49,6 +51,50 @@ async function exists(path: string): Promise<boolean> {
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return false;
     throw err;
+  }
+}
+
+/**
+ * Extract `commit` of the repository at `repo` into `dest`, then each submodule
+ * (gitlink) from its own checkout, recursively. `git archive` leaves submodules
+ * out, and circom projects often vendor circomlib as one.
+ */
+async function extractCommit(repo: string, commit: string, dest: string, scratch: string, prefix: string): Promise<void> {
+  const tarball = join(scratch, "tree.tar");
+  const archive = await run("git", ["-C", repo, "archive", "--format=tar", "-o", tarball, commit]);
+  if (archive.code !== 0) throw new GitRefError(`git archive failed for ${commit}: ${archive.stderr.trim()}`);
+  const untar = await run("tar", ["-xf", tarball, "-C", dest]);
+  await unlink(tarball); // halve peak disk use: the tree is all we need
+  if (untar.code !== 0) throw new GitRefError(`could not extract ${commit}: ${untar.stderr.trim()}`);
+
+  const listing = await run("git", ["-C", repo, "ls-tree", "-r", "-z", commit]);
+  if (listing.code !== 0) throw new GitRefError(`git ls-tree failed for ${commit}: ${listing.stderr.trim()}`);
+  for (const entry of listing.stdout.split("\0")) {
+    const tab = entry.indexOf("\t");
+    if (tab < 0) continue;
+    const [mode, , gitlink] = entry.slice(0, tab).split(" ");
+    if (mode !== "160000") continue;
+    const path = entry.slice(tab + 1);
+    const name = prefix + path;
+    const checkout = join(repo, ...path.split("/"));
+    const top = (await exists(checkout)) ? await run("git", ["-C", checkout, "rev-parse", "--show-toplevel"]) : undefined;
+    // An empty submodule dir resolves to the parent repository, so compare the toplevel too.
+    if (top === undefined || top.code !== 0 || (await realpath(top.stdout.trim())) !== (await realpath(checkout))) {
+      throw new GitRefError(
+        `submodule ${name} is not checked out, so its files at this ref are unavailable; ` +
+          `run "git submodule update --init", or diff two files instead of using --ref`,
+      );
+    }
+    const has = await run("git", ["-C", checkout, "cat-file", "-e", `${gitlink}^{commit}`]);
+    if (has.code !== 0) {
+      throw new GitRefError(
+        `submodule ${name} needs commit ${gitlink!.slice(0, 12)}, which its checkout does not have; ` +
+          `run "git submodule update --init" or fetch it`,
+      );
+    }
+    const target = join(dest, ...path.split("/"));
+    await mkdir(target, { recursive: true });
+    await extractCommit(checkout, gitlink!, target, scratch, `${name}/`);
   }
 }
 
@@ -93,12 +139,7 @@ export async function materializeAtRef(opts: {
   try {
     const tree = join(tmp, "tree");
     await mkdir(tree);
-    const tarball = join(tmp, "tree.tar");
-    const archive = await run("git", ["-C", root, "archive", "--format=tar", "-o", tarball, sha]);
-    if (archive.code !== 0) throw new GitRefError(`git archive failed for ${ref}: ${archive.stderr.trim()}`);
-    const untar = await run("tar", ["-xf", tarball, "-C", tree]);
-    if (untar.code !== 0) throw new GitRefError(`could not extract ${ref}: ${untar.stderr.trim()}`);
-
+    await extractCommit(root, sha, tree, tmp, "");
     const includeDirs: string[] = [];
     for (const d of opts.includeDirs ?? []) {
       const abs = resolve(d);
@@ -106,7 +147,7 @@ export async function materializeAtRef(opts: {
       const mapped = join(tree, relative(root, real));
       includeDirs.push(isInside(root, real) && (await exists(mapped)) ? mapped : abs);
     }
-    return { source: join(tree, ...rel.split("/")), includeDirs, label: `${rel}@${ref}`, cleanup };
+    return { tree, source: join(tree, ...rel.split("/")), includeDirs, label: `${rel}@${ref}`, cleanup };
   } catch (err) {
     await cleanup();
     throw err;

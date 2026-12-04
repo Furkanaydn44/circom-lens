@@ -136,5 +136,10 @@ Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from 
 - **Include dirs:**
   - A dir inside the repository is remapped into the materialized tree when it exists there, so a project's own `-l circuits/lib` uses the old version.
   - Other dirs stay unchanged. `node_modules/circomlib` is usually untracked, so the current install is used.
-- **The working-copy file may be missing;** only its directory has to exist. This allows diffing a file you deleted against HEAD later. Errors are `GitRefError`s with the cause: not a repository, unknown ref, or file absent at the ref.
+- **`materializeAtRef` only needs the file's directory to exist.** `compareCircuits` still compiles the working-copy file as the "after" side, so diffing a deleted file is not supported. Errors are `GitRefError`s with the cause: not a repository, unknown ref, or file absent at the ref.
+- **Submodules are extracted too.** `git archive` leaves them out, and circom projects often vendor circomlib as one.
+  - Each gitlink found with `git ls-tree` is archived from the submodule's own checkout at the recorded commit, recursively.
+  - If the submodule is not checked out, or lacks that commit, a `GitRefError` names it and says to run `git submodule update --init`. It never silently falls back to the working copy.
+  - Each tarball is deleted right after extraction, to keep peak disk use down.
+- **Errors on the ref side name `<ref>:<path>`** (for example `HEAD:circuits/main.circom`), not the temp path, which is already deleted by the time the error is read.
 - **Anonymous components are matched by template and source order, not by name.** circom names them `<Template>_<line>_<offset>`, so any edit above them would otherwise show phantom removed+added pairs. An instance-mode diff keys each one as `<Template>#anon<k>`, the k-th distinct anonymous `<Template>` among its siblings in source order, and keeps index suffixes. Rows still display the real path.
