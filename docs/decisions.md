@@ -1,0 +1,47 @@
+# Decision log
+
+Short records of design choices and why they were made. Newest last.
+
+## 2026-12-04: Monorepo scaffold
+
+- **npm workspaces**, not pnpm: pnpm is not installed on the dev machine and npm workspaces cover what we need.
+- **Node >= 22.** Node 20 reached end-of-life in April 2026, and vitest 5 requires Node 22.12+.
+- **Build with plain `tsc`** (TypeScript 7). No bundler until the CLI needs one.
+- **Dev dependencies only:** `typescript`, `vitest`, `@types/node`. eslint and prettier come in a separate step.
+- Tests live in `packages/<pkg>/test/`. `tsconfig.test.json` typechecks them, because vitest strips types without checking them.
+
+## 2026-12-04: `.r1cs` reader (`packages/core/src/r1cs`)
+
+The validation rules are ported from the author's earlier Python reader (zk-analyzer, `core/r1cs.py`). Source of the format: the iden3 `r1csfile` spec, `doc/r1cs_bin_format.md`.
+
+- **Coefficients are skipped, never decoded.** Cost analysis only needs to know which wires each linear combination touches. Decoding every coefficient into a bigint would dominate time and memory on circuits with millions of constraints. Consequences:
+  - We do not check that coefficients are reduced mod p.
+  - We do not reject a wire that appears twice in one linear combination. With wire-id arrays a duplicate changes nothing for attribution; zk-analyzer rejected it only because a dict would silently merge the terms.
+  - If a later feature needs coefficients (for example under-constrained heuristics), add a separate decoder rather than slowing this one down.
+- **Compact storage:** all wire ids sit in one `Uint32Array`. Linear combination `k = 3 * constraint + {0,1,2}` spans `wires[offsets[k] .. offsets[k+1])`. `wires()` returns a view into this array, not a copy.
+- **Strict structural validation.** The reader throws `R1csFormatError` on any of these:
+  - bad magic or a version other than 1
+  - a missing or duplicate section
+  - a truncated file or trailing bytes
+  - a section whose size field disagrees with its content
+  - a wire id out of range
+  - wire 0 not mapped to label 0
+  - more inputs and outputs than wires
+  - a field size that is not a positive multiple of 8
+
+  A silently misread file would make every number we report wrong.
+- **Sections may appear in any order.** The reader builds a section table first and parses the header before the other sections. Unknown section types, such as 4 and 5 (PLONK custom gates), are skipped as the spec requires.
+- **64-bit fields** (section sizes, `nLabels`, labels) must fit in `Number.MAX_SAFE_INTEGER`; larger values are rejected. Labels are stored in a `Float64Array` for that reason.
+- **Linearity:** a constraint is linear when A or B is empty or touches only wire 0. This matches CLAUDE.md §5.
+- **Tests** cover four layers:
+  - the iden3 spec's example file, byte for byte
+  - hand-built files for every error path
+  - committed circom 2.2.3 fixtures (`test/fixtures/circom/`, built at `--O0` and `--O1` by `regenerate.sh`)
+  - a live cross-check against `snarkjs r1cs export json` when snarkjs is installed
+
+  We checked that the cross-check catches a reader that swaps A and B.
+
+### Observed in circom 2.2.3 `.sym` output (input for the `.sym` parser)
+
+- Component ids do not follow depth: in `nested.circom`, `main` has id 1 and `main.m` has id 0. Attribution must use the dotted name paths, not assume an id order.
+- At `--O1`, signals the optimizer removes have wire id `-1` (`main.m.a` and `main.m.b` in `nested`). Every remaining wire still has a name.
