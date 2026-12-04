@@ -40,4 +40,23 @@ Each constraint goes to exactly one component. The tree therefore adds up: the s
 
 - **A component with no signals at all,** not even buses, such as a wrapper that only holds subcomponents, takes the largest template id beneath it. Its child with that id is then folded into it: the child's constraints are reported under the wrapper, with the child's template id. Such wrappers cannot take inputs or produce outputs, so we have not seen them in practice.
 - **Rule 1 relies on circom's post-order numbering of template ids,** observed in circom 2.2.3. The `busmain` and `busonly` fixtures will catch a change in a future circom.
-- **Template names** are not in `.sym`; only `templateId` is. Recovering names requires reading the `.circom` source (planned).
+- **Template names** are not in `.sym`; only `templateId` is. They are recovered from the source; see the next section.
+
+## Template names
+
+A `.sym` `templateId` names a template *instantiation*: a template plus its parameters. `Pick(1)` and `Pick(2)` get different ids, while `Mul()` keeps one id everywhere. Names come from the source scanner (`packages/core/src/source`), resolved per instance path from the top down:
+
+1. `main` takes the template of `component main ... = T(...)`.
+2. For a child segment, drop its `[...]` indices to get the variable name, and look it up in the parent's template:
+   - If the variable was assigned exactly one template, that is the name.
+   - If it was assigned several (for example in `if`/`else` branches), the name is unknown.
+3. A segment that is not a declared variable but matches `<Template>_<line>_<offset>` is an anonymous component (`y <== Mul()(a, b)`), named by its prefix.
+4. A child of an unnamed parent is unnamed.
+5. An id takes the name its named instances agree on. If they disagree, the id is unnamed and the conflict is reported in `templateNameIssues`.
+
+An unnamed id is labeled `template#<id>`. A name is unknown rather than wrong whenever the scanner is unsure.
+
+**Grouping.** `templateBreakdown` groups the tree by id. `groupTemplates(analysis, "name")` merges ids with the same name; diff uses it, because ids are not stable between compiles.
+- `self` sums over every instance, so group `self` counts add up to the total; otherwise `InvariantError` is thrown.
+- `cumulative` sums only over instances with no ancestor in the same group, so a template nested in itself is counted once. Groups overlap: a parent template's cumulative includes its children's, so the percentages add up to more than 100.
+- The summary's "heaviest" group skips the group that holds `main`, which always holds 100%.

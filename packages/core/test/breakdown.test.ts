@@ -42,7 +42,16 @@ function analysis(tree: ComponentNode): Analysis {
     privateInputs: 0,
     labels: 1,
   };
-  return { source: "/x/c.circom", optimization: "O1", circomVersion: "2.2.3", totals, tree, warnings: [] };
+  return {
+    source: "/x/c.circom",
+    optimization: "O1",
+    circomVersion: "2.2.3",
+    totals,
+    tree,
+    warnings: [],
+    templateNames: new Map(),
+    templateNameIssues: [],
+  };
 }
 
 // main 100 = self 10 + a 60 (a.x 50, a.y 10) + b 30 (b.z 30 (b.z.deep 30))

@@ -35,3 +35,11 @@ export {
   type BreakdownRow,
   type CircuitTotals,
 } from "./breakdown/index.js";
+export {
+  NO_TEMPLATE,
+  groupTemplates,
+  resolveTemplateNames,
+  templateBreakdown,
+  type TemplateBreakdownResult,
+  type TemplateRow,
+} from "./templates/index.js";

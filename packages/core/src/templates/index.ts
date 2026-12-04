@@ -1,0 +1,190 @@
+/**
+ * Template names for .sym template ids (recovered from the source scan), and
+ * constraint totals grouped by template. Rules: docs/attribution.md, "Template names".
+ */
+import { ROOT, splitPath, type ComponentIndex } from "../attribute/index.js";
+import type { Analysis, CircuitTotals } from "../breakdown/index.js";
+import type { Optimization } from "../circom/index.js";
+import { InvariantError } from "../errors.js";
+import type { SourceScan } from "../source/index.js";
+import type { ComponentNode } from "../tree/index.js";
+
+const ANONYMOUS_RE = /^([A-Za-z_$][\w$]*)_\d+_\d+$/;
+export const NO_TEMPLATE = "(no template)";
+
+/** Map each templateId to a template name where the source scan determines it unambiguously. */
+export function resolveTemplateNames(
+  index: ComponentIndex,
+  scan: SourceScan,
+): { names: Map<number, string>; issues: string[] } {
+  const byPath = new Map<string, string | null>();
+  const nameOf = (path: string): string | null => {
+    const known = byPath.get(path);
+    if (known !== undefined) return known;
+    let name: string | null = null;
+    if (path === ROOT) name = scan.mainTemplate;
+    else {
+      const dot = path.lastIndexOf(".");
+      const parent = nameOf(path.slice(0, dot));
+      const segment = path.slice(dot + 1);
+      const variable = segment.replace(/\[.*$/, "");
+      const vars = parent === null ? undefined : scan.templates.get(parent);
+      const candidates = vars?.get(variable);
+      if (candidates !== undefined) name = candidates.length === 1 ? candidates[0]! : null;
+      else if (parent !== null) {
+        const anon = ANONYMOUS_RE.exec(segment);
+        if (anon !== null && scan.templates.has(anon[1]!)) name = anon[1]!;
+      }
+    }
+    byPath.set(path, name);
+    return name;
+  };
+
+  const seen = new Map<number, string | null>(); // null = conflicting names
+  const issues = [...scan.issues];
+  for (const [path, { templateId }] of index.instances) {
+    if (splitPath(path)[0] !== ROOT) continue;
+    const name = nameOf(path);
+    if (name === null) continue;
+    const prev = seen.get(templateId);
+    if (prev === undefined) seen.set(templateId, name);
+    else if (prev !== null && prev !== name) {
+      seen.set(templateId, null);
+      issues.push(`templateId ${templateId} resolves to both ${[prev, name].sort().join(" and ")}`);
+    }
+  }
+  const names = new Map<number, string>();
+  for (const [id, name] of seen) if (name !== null) names.set(id, name);
+  return { names, issues };
+}
+
+export interface TemplateRow {
+  /** Resolved name, `template#<id>` when unresolved, or "(no template)". */
+  template: string;
+  /** null only for "(no template)"; the smallest merged id when grouping by name. */
+  templateId: number | null;
+  instances: number;
+  self: number;
+  selfNonLinear: number;
+  /** Summed over outermost instances only, so nested instances of one template count once. */
+  cumulative: number;
+  /** Cumulative non-linear, same rule. */
+  nonLinear: number;
+  /** nonLinear / total non-linear * 100, one decimal. */
+  percent: number;
+  /** Lexicographically smallest instance path. */
+  example: string;
+}
+
+export interface TemplateBreakdownResult {
+  summary: string;
+  attribution: "heuristic";
+  optimization: Optimization;
+  circomVersion: string;
+  totals: CircuitTotals;
+  groupBy: "template";
+  rows: TemplateRow[];
+  truncated: boolean;
+  omittedRows: number;
+  /** Groups whose name could not be resolved. */
+  unnamedTemplates: number;
+}
+
+function labelOf(analysis: Analysis, templateId: number | null): string {
+  if (templateId === null) return NO_TEMPLATE;
+  return analysis.templateNames.get(templateId) ?? `template#${templateId}`;
+}
+
+/** Group the component tree by template. key "id" groups by templateId; "name" merges ids with the same name. */
+export function groupTemplates(analysis: Analysis, key: "id" | "name"): TemplateRow[] {
+  const { totals } = analysis;
+  const groups = new Map<string, TemplateRow>();
+  const keyOf = (n: ComponentNode) =>
+    key === "name" || n.templateId === null ? labelOf(analysis, n.templateId) : `#${n.templateId}`;
+
+  const active = new Map<string, number>();
+  const visit = (n: ComponentNode): void => {
+    const k = keyOf(n);
+    let row = groups.get(k);
+    if (row === undefined) {
+      row = {
+        template: labelOf(analysis, n.templateId),
+        templateId: n.templateId,
+        instances: 0,
+        self: 0,
+        selfNonLinear: 0,
+        cumulative: 0,
+        nonLinear: 0,
+        percent: 0,
+        example: n.path,
+      };
+      groups.set(k, row);
+    }
+    row.instances++;
+    row.self += n.self;
+    row.selfNonLinear += n.selfNonLinear;
+    if (n.path < row.example) row.example = n.path;
+    if (n.templateId !== null && (row.templateId === null || n.templateId < row.templateId)) {
+      row.templateId = n.templateId;
+    }
+    const depth = active.get(k) ?? 0;
+    if (depth === 0) {
+      row.cumulative += n.cumulative;
+      row.nonLinear += n.cumulativeNonLinear;
+    }
+    active.set(k, depth + 1);
+    for (const child of n.children) visit(child);
+    active.set(k, depth);
+  };
+  visit(analysis.tree);
+
+  const rows = [...groups.values()];
+  const selfSum = rows.reduce((s, r) => s + r.self, 0);
+  if (selfSum !== totals.constraints) {
+    throw new InvariantError(`template groups add up to ${selfSum} constraints, expected ${totals.constraints}`);
+  }
+  for (const r of rows) {
+    r.percent = totals.nonLinear === 0 ? 0 : Math.round((r.nonLinear / totals.nonLinear) * 1000) / 10;
+  }
+  return rows.sort(
+    (a, b) =>
+      b.nonLinear - a.nonLinear ||
+      b.cumulative - a.cumulative ||
+      (a.template < b.template ? -1 : a.template > b.template ? 1 : 0) ||
+      (a.templateId ?? -1) - (b.templateId ?? -1),
+  );
+}
+
+/** Ranked, top-N view of the constraints grouped by template instantiation, with a one-line summary. */
+export function templateBreakdown(analysis: Analysis, opts: { topN?: number } = {}): TemplateBreakdownResult {
+  const topN = opts.topN ?? 15;
+  if (!Number.isInteger(topN) || topN < 1) throw new RangeError(`topN must be an integer >= 1, got ${topN}`);
+
+  const all = groupTemplates(analysis, "id");
+  const rows = all.slice(0, topN);
+  const unnamedTemplates = all.filter((r) => r.templateId !== null && !analysis.templateNames.has(r.templateId)).length;
+
+  // main's group always holds 100%; the interesting one is the heaviest group below it.
+  const rootId = analysis.tree.templateId;
+  const heaviest = all.find((r) => r.templateId !== rootId && r.cumulative > 0);
+  const opt = analysis.optimization;
+  let summary =
+    heaviest === undefined
+      ? `${all.length} templates; no constraints outside main's template at ${opt}`
+      : `${all.length} templates; heaviest: ${heaviest.template} ×${heaviest.instances} ` +
+        `(${heaviest.percent}% of non-linear) at ${opt}`;
+  if (unnamedTemplates > 0) summary += `; ${unnamedTemplates} unnamed`;
+
+  return {
+    summary: `${summary} [heuristic attribution]`,
+    attribution: "heuristic",
+    optimization: opt,
+    circomVersion: analysis.circomVersion,
+    totals: analysis.totals,
+    groupBy: "template",
+    rows,
+    truncated: all.length > rows.length,
+    omittedRows: all.length - rows.length,
+    unnamedTemplates,
+  };
+}

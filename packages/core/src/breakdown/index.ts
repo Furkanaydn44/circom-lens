@@ -5,7 +5,9 @@ import { attributeConstraints, buildComponentIndex } from "../attribute/index.js
 import type { Diagnostic } from "../circom/diagnostics.js";
 import { compileCircuit, type CompileOptions, type Optimization } from "../circom/index.js";
 import { parseR1cs } from "../r1cs/index.js";
+import { scanSource } from "../source/index.js";
 import { checkSymMatchesR1cs, parseSym } from "../sym/index.js";
+import { resolveTemplateNames } from "../templates/index.js";
 import { buildTree, type ComponentNode } from "../tree/index.js";
 
 export interface CircuitTotals {
@@ -26,7 +28,13 @@ export interface Analysis {
   totals: CircuitTotals;
   tree: ComponentNode;
   warnings: Diagnostic[];
+  /** templateId -> template name, for ids the source scan names unambiguously. */
+  templateNames: ReadonlyMap<number, string>;
+  /** Why some names could not be resolved (at most MAX_NAME_ISSUES). */
+  templateNameIssues: string[];
 }
+
+const MAX_NAME_ISSUES = 10;
 
 export interface BreakdownRow {
   path: string;
@@ -67,6 +75,7 @@ export async function analyzeCircuit(opts: CompileOptions): Promise<Analysis> {
   checkSymMatchesR1cs(r1cs, sym);
   const index = buildComponentIndex(sym);
   const tree = buildTree(r1cs, index, attributeConstraints(r1cs, index));
+  const { names, issues } = resolveTemplateNames(index, await scanSource(opts.source, opts.includeDirs));
 
   const h = r1cs.header;
   let linear = 0;
@@ -87,6 +96,8 @@ export async function analyzeCircuit(opts: CompileOptions): Promise<Analysis> {
     },
     tree,
     warnings: compiled.warnings,
+    templateNames: names,
+    templateNameIssues: issues.slice(0, MAX_NAME_ISSUES),
   };
 }
 
