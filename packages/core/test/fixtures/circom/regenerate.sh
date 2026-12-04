@@ -8,7 +8,7 @@ trap 'rm -rf "$tmp"' EXIT
 circom --version
 for src in *.circom; do
   name="${src%.circom}"
-  for opt in O0 O1; do
+  for opt in O0 O1 O2; do
     circom "$src" --r1cs --sym "--$opt" -o "$tmp" > /dev/null
     mv "$tmp/$name.r1cs" "$name.$opt.r1cs"
     mv "$tmp/$name.sym" "$name.$opt.sym"

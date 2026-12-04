@@ -1,0 +1,13 @@
+1,1,3,main.a
+2,2,3,main.b
+3,3,0,main.b2.out[0]
+4,4,0,main.b2.out[1]
+5,5,0,main.b2.in
+6,6,1,main.b3.out[0]
+7,7,1,main.b3.out[1]
+8,8,1,main.b3.out[2]
+9,9,1,main.b3.in
+10,10,2,main.w.a
+11,11,0,main.w.inner.out[0]
+12,12,0,main.w.inner.out[1]
+13,13,0,main.w.inner.in

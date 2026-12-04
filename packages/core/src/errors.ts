@@ -7,3 +7,8 @@ export class CircomLensError extends Error {
 export class R1csFormatError extends CircomLensError {
   override name = "R1csFormatError";
 }
+
+/** A .sym file is malformed or does not describe the wires of its .r1cs. */
+export class SymFormatError extends CircomLensError {
+  override name = "SymFormatError";
+}

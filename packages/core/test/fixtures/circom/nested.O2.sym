@@ -1,0 +1,7 @@
+1,1,1,main.out
+2,2,1,main.x
+3,3,1,main.y
+4,-1,1,main.t
+5,4,0,main.m.c
+6,-1,0,main.m.a
+7,-1,0,main.m.b
