@@ -9,7 +9,13 @@ import { InvariantError } from "../errors.js";
 import type { SourceScan } from "../source/index.js";
 import type { ComponentNode } from "../tree/index.js";
 
-const ANONYMOUS_RE = /^([A-Za-z_$][\w$]*)_\d+_\d+$/;
+const ANONYMOUS_RE = /^([A-Za-z_$][\w$]*)_(\d+)_(\d+)$/;
+
+/** circom names an anonymous component `<Template>_<line>_<offset>`; parse that, or null. */
+export function parseAnonymous(variable: string): { template: string; line: number; offset: number } | null {
+  const m = ANONYMOUS_RE.exec(variable);
+  return m === null ? null : { template: m[1]!, line: Number(m[2]), offset: Number(m[3]) };
+}
 export const NO_TEMPLATE = "(no template)";
 
 /** Map each templateId to a template name where the source scan determines it unambiguously. */

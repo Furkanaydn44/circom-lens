@@ -94,6 +94,36 @@ describe("diffAnalyses", () => {
     expect(byKey["main"]).toBeUndefined();
   });
 
+  test("anonymous components that only moved in the source text are matched", () => {
+    // An edit above the components shifts circom's <Template>_<line>_<offset> names.
+    const before = analysis(
+      node("main", 9, 5, [
+        node("main.Mul_9_254", 1, 1),
+        node("main.Mul_12_300", 2, 2, [node("main.Mul_12_300.Sq_3_40", 1, 1)]),
+        node("main.Add_14_330[0]", 3, 1),
+        node("main.Add_14_330[1]", 3, 1),
+      ]),
+    );
+    const after = analysis(
+      node("main", 9, 5, [
+        node("main.Mul_10_276", 1, 1),
+        node("main.Mul_13_322", 2, 2, [node("main.Mul_13_322.Sq_4_61", 1, 1)]),
+        node("main.Add_15_352[0]", 3, 1),
+        node("main.Add_15_352[1]", 3, 1),
+      ]),
+    );
+    const d = diffAnalyses(before, after);
+    expect(d.rows).toEqual([]);
+    expect(d.summary).toBe("no constraint changes (5 non-linear, 9 total) at O0 [heuristic attribution]");
+  });
+
+  test("a changed anonymous component is reported under its current path", () => {
+    const before = analysis(node("main", 3, 1, [node("main.Mul_9_254", 1, 1)]));
+    const after = analysis(node("main", 4, 2, [node("main.Mul_10_276", 2, 2)]));
+    const d = diffAnalyses(before, after);
+    expect(d.rows.find((r) => r.key === "main.Mul_10_276")).toMatchObject({ status: "changed", deltaNonLinear: 1 });
+  });
+
   test("ranks by non-linear delta before total delta", () => {
     const before = analysis(node("main", 100, 10, [node("main.a", 50, 5), node("main.b", 20, 5)]));
     const after = analysis(node("main", 130, 12, [node("main.a", 80, 5), node("main.b", 20, 7)]));

@@ -5,7 +5,7 @@ import { analyzeCircuit, type Analysis, type CircuitTotals } from "../breakdown/
 import type { Optimization } from "../circom/index.js";
 import { CircomLensError } from "../errors.js";
 import { materializeAtRef } from "../git/index.js";
-import { groupTemplates, templateLabel } from "../templates/index.js";
+import { groupTemplates, parseAnonymous, templateLabel } from "../templates/index.js";
 import type { ComponentNode } from "../tree/index.js";
 
 export interface DiffSide {
@@ -59,20 +59,54 @@ export interface DiffOptions {
 }
 
 interface Entry {
+  /** The path to display (the instance path; for template rows, the name). */
+  display: string;
   depth: number | null;
   side: DiffSide;
 }
 
+/**
+ * Match key of each child segment. Anonymous components are named by their
+ * source position (`Mul_9_254`), which any edit above them shifts, so they are
+ * keyed as `<Template>#anon<k>`: k-th distinct anonymous `<Template>` among the
+ * siblings, in source order. Index suffixes (`[0]`) are kept.
+ */
+function childKeys(children: readonly ComponentNode[]): string[] {
+  const parts = children.map((c) => {
+    const segment = c.path.slice(c.path.lastIndexOf(".") + 1);
+    const bracket = segment.indexOf("[");
+    const variable = bracket < 0 ? segment : segment.slice(0, bracket);
+    return { segment, variable, suffix: bracket < 0 ? "" : segment.slice(bracket), anon: parseAnonymous(variable) };
+  });
+  const ordinal = new Map<string, number>(); // anonymous variable -> k
+  const byTemplate = new Map<string, { variable: string; line: number; offset: number }[]>();
+  for (const p of parts) {
+    if (p.anon === null) continue;
+    const list = byTemplate.get(p.anon.template) ?? [];
+    if (!list.some((x) => x.variable === p.variable)) list.push({ variable: p.variable, ...p.anon });
+    byTemplate.set(p.anon.template, list);
+  }
+  for (const list of byTemplate.values()) {
+    list.sort((a, b) => a.line - b.line || a.offset - b.offset);
+    list.forEach((x, k) => ordinal.set(x.variable, k));
+  }
+  return parts.map((p) =>
+    p.anon === null ? p.segment : `${p.anon.template}#anon${ordinal.get(p.variable)!}${p.suffix}`,
+  );
+}
+
 function instanceEntries(tree: ComponentNode): Map<string, Entry> {
   const out = new Map<string, Entry>();
-  const visit = (n: ComponentNode) => {
-    out.set(n.path, {
+  const visit = (n: ComponentNode, key: string) => {
+    out.set(key, {
+      display: n.path,
       depth: n.depth,
       side: { instances: 1, self: n.self, cumulative: n.cumulative, nonLinear: n.cumulativeNonLinear },
     });
-    n.children.forEach(visit);
+    const keys = childKeys(n.children);
+    n.children.forEach((c, i) => visit(c, `${key}.${keys[i]!}`));
   };
-  visit(tree);
+  visit(tree, tree.path);
   return out;
 }
 
@@ -80,6 +114,7 @@ function templateEntries(analysis: Analysis): Map<string, Entry> {
   const out = new Map<string, Entry>();
   for (const r of groupTemplates(analysis, "name")) {
     out.set(r.template, {
+      display: r.template,
       depth: null,
       side: { instances: r.instances, self: r.self, cumulative: r.cumulative, nonLinear: r.nonLinear },
     });
@@ -141,7 +176,7 @@ export function diffAnalyses(before: Analysis, after: Analysis, opts: DiffOption
     if (pre !== undefined && post !== undefined && sameSide(pre.side, post.side)) continue;
     const status = pre === undefined ? "added" : post === undefined ? "removed" : "changed";
     changed.push({
-      key,
+      key: (post ?? pre)!.display,
       depth: (post ?? pre)!.depth,
       status,
       before: pre?.side ?? null,
