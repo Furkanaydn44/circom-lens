@@ -1,0 +1,141 @@
+/** End-to-end analysis (compile -> parse -> attribute -> tree) and the bounded breakdown view. */
+import { resolve } from "node:path";
+
+import { attributeConstraints, buildComponentIndex } from "../attribute/index.js";
+import type { Diagnostic } from "../circom/diagnostics.js";
+import { compileCircuit, type CompileOptions, type Optimization } from "../circom/index.js";
+import { parseR1cs } from "../r1cs/index.js";
+import { checkSymMatchesR1cs, parseSym } from "../sym/index.js";
+import { buildTree, type ComponentNode } from "../tree/index.js";
+
+export interface CircuitTotals {
+  constraints: number;
+  linear: number;
+  nonLinear: number;
+  wires: number;
+  publicOutputs: number;
+  publicInputs: number;
+  privateInputs: number;
+  labels: number;
+}
+
+export interface Analysis {
+  source: string;
+  optimization: Optimization;
+  circomVersion: string;
+  totals: CircuitTotals;
+  tree: ComponentNode;
+  warnings: Diagnostic[];
+}
+
+export interface BreakdownRow {
+  path: string;
+  depth: number;
+  templateId: number | null;
+  self: number;
+  cumulative: number;
+  /** Cumulative non-linear constraints (these drive proving cost most). */
+  nonLinear: number;
+  /** cumulative / total * 100, one decimal; 0 when the circuit has no constraints. */
+  percent: number;
+}
+
+export interface BreakdownResult {
+  summary: string;
+  attribution: "heuristic";
+  optimization: Optimization;
+  circomVersion: string;
+  totals: CircuitTotals;
+  rows: BreakdownRow[];
+  /** True when rows were dropped by topN or maxDepth. */
+  truncated: boolean;
+  omittedRows: number;
+}
+
+export interface BreakdownOptions {
+  /** Maximum rows; default 15. */
+  topN?: number;
+  /** Deepest component level shown ("main" is 0); default 3. */
+  maxDepth?: number;
+}
+
+/** Compile a circuit and attribute its constraints to components. */
+export async function analyzeCircuit(opts: CompileOptions): Promise<Analysis> {
+  const compiled = await compileCircuit(opts);
+  const r1cs = parseR1cs(compiled.r1cs);
+  const sym = parseSym(compiled.sym);
+  checkSymMatchesR1cs(r1cs, sym);
+  const index = buildComponentIndex(sym);
+  const tree = buildTree(r1cs, index, attributeConstraints(r1cs, index));
+
+  const h = r1cs.header;
+  let linear = 0;
+  for (let i = 0; i < h.nConstraints; i++) if (r1cs.isLinear(i)) linear++;
+  return {
+    source: resolve(opts.source),
+    optimization: compiled.optimization,
+    circomVersion: compiled.circomVersion,
+    totals: {
+      constraints: h.nConstraints,
+      linear,
+      nonLinear: h.nConstraints - linear,
+      wires: h.nWires,
+      publicOutputs: h.nPubOut,
+      publicInputs: h.nPubIn,
+      privateInputs: h.nPrvIn,
+      labels: h.nLabels,
+    },
+    tree,
+    warnings: compiled.warnings,
+  };
+}
+
+function flatten(node: ComponentNode, out: ComponentNode[] = []): ComponentNode[] {
+  out.push(node);
+  for (const child of node.children) flatten(child, out);
+  return out;
+}
+
+function byRank(a: ComponentNode, b: ComponentNode): number {
+  return b.cumulative - a.cumulative || a.depth - b.depth || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+}
+
+/** Ranked, depth-limited, top-N view of an analysis, with a one-line summary. */
+export function constraintBreakdown(analysis: Analysis, opts: BreakdownOptions = {}): BreakdownResult {
+  const topN = opts.topN ?? 15;
+  const maxDepth = opts.maxDepth ?? 3;
+  if (!Number.isInteger(topN) || topN < 1) throw new RangeError(`topN must be an integer >= 1, got ${topN}`);
+  if (!Number.isInteger(maxDepth) || maxDepth < 0) {
+    throw new RangeError(`maxDepth must be an integer >= 0, got ${maxDepth}`);
+  }
+
+  const { totals } = analysis;
+  const all = flatten(analysis.tree);
+  const eligible = all.filter((n) => n.depth <= maxDepth).sort(byRank);
+  const percent = (count: number) => (totals.constraints === 0 ? 0 : Math.round((count / totals.constraints) * 1000) / 10);
+  const rows = eligible.slice(0, topN).map((n) => ({
+    path: n.path,
+    depth: n.depth,
+    templateId: n.templateId,
+    self: n.self,
+    cumulative: n.cumulative,
+    nonLinear: n.cumulativeNonLinear,
+    percent: percent(n.cumulative),
+  }));
+
+  // Chosen from every eligible node, not only the shown rows, so --top 1 still names it.
+  const largest = eligible.find((n) => n.depth > 0);
+  const head = `${totals.constraints} constraints (${totals.nonLinear} non-linear) at ${analysis.optimization}`;
+  const tail = largest === undefined ? "no subcomponents" : `largest component: ${largest.path} (${percent(largest.cumulative)}%)`;
+  const omittedRows = all.length - rows.length;
+  return {
+    summary: `${head}; ${tail} [heuristic attribution]`,
+    attribution: "heuristic",
+    optimization: analysis.optimization,
+    circomVersion: analysis.circomVersion,
+    totals,
+    rows,
+    truncated: omittedRows > 0,
+    omittedRows,
+  };
+}

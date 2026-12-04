@@ -25,3 +25,12 @@ export {
   type Optimization,
 } from "./circom/index.js";
 export { parseCircomDiagnostics, type Diagnostic } from "./circom/diagnostics.js";
+export {
+  analyzeCircuit,
+  constraintBreakdown,
+  type Analysis,
+  type BreakdownOptions,
+  type BreakdownResult,
+  type BreakdownRow,
+  type CircuitTotals,
+} from "./breakdown/index.js";

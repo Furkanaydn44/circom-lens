@@ -1,0 +1,124 @@
+import { execFile } from "node:child_process";
+import { join } from "node:path";
+import { promisify } from "node:util";
+
+import { describe, expect, test } from "vitest";
+
+import {
+  analyzeCircuit,
+  constraintBreakdown,
+  type Analysis,
+  type CircuitTotals,
+  type ComponentNode,
+} from "../src/index.js";
+
+function node(path: string, cumulative: number, children: ComponentNode[] = []): ComponentNode {
+  const childSum = children.reduce((s, c) => s + c.cumulative, 0);
+  return {
+    path,
+    depth: path.split(".").length - 1,
+    templateId: null,
+    self: cumulative - childSum,
+    selfNonLinear: 0,
+    cumulative,
+    cumulativeNonLinear: Math.floor(cumulative / 2),
+    children,
+  };
+}
+
+function analysis(tree: ComponentNode): Analysis {
+  const totals: CircuitTotals = {
+    constraints: tree.cumulative,
+    linear: tree.cumulative - tree.cumulativeNonLinear,
+    nonLinear: tree.cumulativeNonLinear,
+    wires: 1,
+    publicOutputs: 0,
+    publicInputs: 0,
+    privateInputs: 0,
+    labels: 1,
+  };
+  return { source: "/x/c.circom", optimization: "O1", circomVersion: "2.2.3", totals, tree, warnings: [] };
+}
+
+// main 100 = self 10 + a 60 (a.x 50, a.y 10) + b 30 (b.z 30 (b.z.deep 30))
+const TREE = node("main", 100, [
+  node("main.a", 60, [node("main.a.x", 50), node("main.a.y", 10)]),
+  node("main.b", 30, [node("main.b.z", 30, [node("main.b.z.deep", 30)])]),
+]);
+
+describe("constraintBreakdown", () => {
+  test("ranks rows by cumulative count, then depth, then path", () => {
+    const result = constraintBreakdown(analysis(TREE));
+    expect(result.rows.map((r) => [r.path, r.cumulative, r.percent])).toEqual([
+      ["main", 100, 100],
+      ["main.a", 60, 60],
+      ["main.a.x", 50, 50],
+      ["main.b", 30, 30],
+      ["main.b.z", 30, 30],
+      ["main.b.z.deep", 30, 30],
+      ["main.a.y", 10, 10],
+    ]);
+    expect(result.rows[1]).toMatchObject({ depth: 1, self: 0, nonLinear: 30 });
+    expect(result).toMatchObject({ truncated: false, omittedRows: 0, attribution: "heuristic", optimization: "O1" });
+  });
+
+  test("limits depth and counts the deeper nodes as omitted", () => {
+    const result = constraintBreakdown(analysis(TREE), { maxDepth: 1 });
+    expect(result.rows.map((r) => r.path)).toEqual(["main", "main.a", "main.b"]);
+    expect(result).toMatchObject({ truncated: true, omittedRows: 4 });
+  });
+
+  test("keeps at most topN rows", () => {
+    const result = constraintBreakdown(analysis(TREE), { topN: 2 });
+    expect(result.rows.map((r) => r.path)).toEqual(["main", "main.a"]);
+    expect(result).toMatchObject({ truncated: true, omittedRows: 5 });
+  });
+
+  test("summarizes the totals and the largest component", () => {
+    expect(constraintBreakdown(analysis(TREE)).summary).toBe(
+      "100 constraints (50 non-linear) at O1; largest component: main.a (60%) [heuristic attribution]",
+    );
+  });
+
+  test("rounds percentages to one decimal", () => {
+    const result = constraintBreakdown(analysis(node("main", 3, [node("main.a", 1)])));
+    expect(result.rows[1]?.percent).toBe(33.3);
+  });
+
+  test("handles a circuit with no constraints", () => {
+    const result = constraintBreakdown(analysis(node("main", 0)));
+    expect(result.rows).toEqual([
+      { path: "main", depth: 0, templateId: null, self: 0, cumulative: 0, nonLinear: 0, percent: 0 },
+    ]);
+    expect(result.summary).toBe("0 constraints (0 non-linear) at O1; no subcomponents [heuristic attribution]");
+  });
+
+  test("rejects a topN below 1 or a negative maxDepth", () => {
+    expect(() => constraintBreakdown(analysis(TREE), { topN: 0 })).toThrow(RangeError);
+    expect(() => constraintBreakdown(analysis(TREE), { maxDepth: -1 })).toThrow(RangeError);
+  });
+});
+
+const hasCircom = await promisify(execFile)("circom", ["--version"]).then(
+  () => true,
+  () => false,
+);
+
+describe.skipIf(!hasCircom)("analyzeCircuit", () => {
+  test("compiles, attributes and totals a circuit", async () => {
+    const source = join(import.meta.dirname, "fixtures", "circom", "nested.circom");
+    const result = await analyzeCircuit({ source, optimization: "O0" });
+    expect(result.totals).toEqual({
+      constraints: 4,
+      linear: 3,
+      nonLinear: 1,
+      wires: 8,
+      publicOutputs: 1,
+      publicInputs: 1,
+      privateInputs: 1,
+      labels: 8,
+    });
+    expect(result).toMatchObject({ source, optimization: "O0", circomVersion: "2.2.3" });
+    expect(result.tree.children.map((c) => c.path)).toEqual(["main.m"]);
+  });
+});
