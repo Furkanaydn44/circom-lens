@@ -161,8 +161,10 @@ function parseHeader(cur: Cursor): R1csHeader {
   };
   expectConsumed(cur, "header");
   if (header.prime < 2n) throw new R1csFormatError(`invalid prime ${header.prime}`);
-  // Wire 0 (the constant one) plus every public/private signal must fit in the wire count.
-  if (1 + header.nPubOut + header.nPubIn + header.nPrvIn > header.nWires) {
+  // Wire 0 (the constant one) plus the public signals must fit in the wire count.
+  // Private inputs are not counted: circom's --O1/--O2 can substitute one away,
+  // leaving nPrvIn larger than the private-input wires actually present.
+  if (1 + header.nPubOut + header.nPubIn > header.nWires) {
     throw new R1csFormatError("input/output counts exceed number of wires");
   }
   return header;

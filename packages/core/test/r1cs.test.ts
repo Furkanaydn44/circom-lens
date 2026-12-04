@@ -127,7 +127,7 @@ describe("parseR1cs rejects malformed input", () => {
     ["wire 0 not mapped to label 0", r1csFile(validSections(DEFAULT_CONSTRAINT, labels(5, 1, 2))), /wire 0/],
     [
       "more inputs and outputs than wires",
-      r1csFile([section(1, headerBody({ nWires: 3, nPubOut: 2, nPrvIn: 1 })), c!, l!]),
+      r1csFile([section(1, headerBody({ nWires: 3, nPubOut: 2, nPubIn: 1, nPrvIn: 0 })), c!, l!]),
       /exceed number of wires/,
     ],
     [
@@ -139,6 +139,11 @@ describe("parseR1cs rejects malformed input", () => {
 
   test.each(cases)("%s", (_name, bytes, message) => {
     expect(() => parseR1cs(bytes)).toThrow(message);
+  });
+
+  test("accepts private inputs without wires (eliminated by circom's optimizer)", () => {
+    const file = r1csFile([section(1, headerBody({ nWires: 3, nPubOut: 1, nPrvIn: 2 })), c!, l!]);
+    expect(parseR1cs(file).header.nPrvIn).toBe(2);
   });
 
   test("errors are typed so adapters can map them", () => {

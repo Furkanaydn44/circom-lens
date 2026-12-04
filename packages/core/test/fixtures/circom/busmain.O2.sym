@@ -1,0 +1,6 @@
+1,1,1,main.q.x
+2,2,1,main.q.y
+3,3,1,main.p.x
+4,-1,1,main.p.y
+5,-1,0,main.s.out
+6,-1,0,main.s.in

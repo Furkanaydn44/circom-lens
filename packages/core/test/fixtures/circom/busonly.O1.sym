@@ -1,0 +1,9 @@
+1,1,2,main.out
+2,2,2,main.x
+3,3,2,main.y
+4,4,1,main.ad.q.x
+5,-1,1,main.ad.q.y
+6,-1,1,main.ad.p.x
+7,-1,1,main.ad.p.y
+8,5,0,main.ad.s.out
+9,-1,0,main.ad.s.in

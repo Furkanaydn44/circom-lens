@@ -12,9 +12,13 @@ Each `.sym` line is `labelId,wireId,componentId,name`, for example `12,12,0,main
   - `Bits(2)` has the same id at `main.b2` and at `main.w.inner`, while `Bits(3)` has a different one.
 
   circom-lens reports it as `templateId` and will use it for grouping by template.
-- **Bus fields** (circom ≥ 2.2) add segments that are not components. In `main.pt.x`, the part `pt` is a bus. Two rules fold these back into their owner, applied until nothing changes:
-  1. *Bus inside an instance.* Suppose candidate `C` has a proper prefix `D` that is also a candidate, and both come from the same `componentId`. Then `C` belongs to `D`. Example: `main.pt` → `main`, because `main.out` and `main.pt.x` come from the same template.
-  2. *Bus-only template.* If the parent of candidate `C` is not a candidate itself, `C` is a bus of that parent. Example: `main.ob.p` and `main.ob.q` → `main.ob`, for a template whose signals are all buses.
+- **Bus fields** (circom ≥ 2.2) add segments that are not components: in `main.pt.x`, the part `pt` is a bus. A bus field carries the template id of the component that declares it, so:
+  1. Every path that can hold signals gets a template id. For a candidate (the parent of a signal name), that is the id from `.sym`. For a prefix with no direct signals (a component whose signals are all buses, or a `main` with only buses), it is the **largest template id beneath it**. circom 2.2.3 numbers template instantiations in post-order, a template after every template it uses, so that is the component's own id.
+  2. A path belongs to its **shallowest proper prefix with the same template id**:
+     - `main.pt` → `main`.
+     - `main.ob.p` and `main.ob.q` → `main.ob`, for a template whose signals are all buses.
+
+     A real subcomponent has its own template id, because a template cannot contain itself with the same parameters, so it stays a separate instance. This holds even inside a bus-only template, or under a `main` that has only buses.
 
 ## 2. From wires to constraints
 
@@ -34,5 +38,6 @@ Each constraint goes to exactly one component. The tree therefore adds up: the s
 
 ## Known limitations
 
-- **A component with no signals of its own,** such as a wrapper that holds only subcomponents, is not a candidate path. Rule 2 then folds its children into it, so their constraints are reported under the wrapper's path. circomlib templates always declare signals, so we have not seen this in practice.
+- **A component with no signals at all,** not even buses, such as a wrapper that only holds subcomponents, takes the largest template id beneath it. Its child with that id is then folded into it: the child's constraints are reported under the wrapper, with the child's template id. Such wrappers cannot take inputs or produce outputs, so we have not seen them in practice.
+- **Rule 1 relies on circom's post-order numbering of template ids,** observed in circom 2.2.3. The `busmain` and `busonly` fixtures will catch a change in a future circom.
 - **Template names** are not in `.sym`; only `templateId` is. Recovering names requires reading the `.circom` source (planned).

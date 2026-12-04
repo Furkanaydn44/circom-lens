@@ -128,4 +128,11 @@ describe.skipIf(!hasCircom)("analyzeCircuit", () => {
     expect(result).toMatchObject({ source, optimization: "O0", circomVersion: "2.2.3" });
     expect(result.tree.children.map((c) => c.path)).toEqual(["main.m"]);
   });
+
+  test("analyzes a circuit whose constraints and an input are all optimized away", async () => {
+    const source = join(import.meta.dirname, "fixtures", "circom", "zero.circom");
+    const result = constraintBreakdown(await analyzeCircuit({ source }));
+    expect(result.totals.constraints).toBe(0);
+    expect(result.rows.every((r) => r.percent === 0)).toBe(true);
+  });
 });

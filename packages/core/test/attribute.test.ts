@@ -60,6 +60,21 @@ describe("buildComponentIndex", () => {
   });
 });
 
+describe("buildComponentIndex with bus-only components", () => {
+  test("keeps a real subcomponent of a main that has only bus signals", () => {
+    expect(instancesOf("busmain.O0")).toEqual({ main: 1, "main.s": 0 });
+  });
+
+  test("keeps a real subcomponent of a bus-only template", () => {
+    expect(instancesOf("busonly.O0")).toEqual({ main: 2, "main.ad": 1, "main.ad.s": 0 });
+  });
+
+  test("attributes the subcomponent's multiplication to it", () => {
+    const { r1cs, index } = load("busonly.O0");
+    expect(attributeConstraints(r1cs, index).filter((o) => o === "main.ad.s")).toHaveLength(1);
+  });
+});
+
 describe("attributeConstraints", () => {
   test("attributes a constraint to the deepest component owning all its wires", () => {
     // Three linking/linear constraints live in main (they wire main's signals to m's),

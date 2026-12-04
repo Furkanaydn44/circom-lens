@@ -26,7 +26,7 @@ The validation rules are ported from the author's earlier Python reader (zk-anal
   - a section whose size field disagrees with its content
   - a wire id out of range
   - wire 0 not mapped to label 0
-  - more inputs and outputs than wires
+  - more public inputs and outputs than wires (private inputs are not counted, see below)
   - a field size that is not a positive multiple of 8
 
   A silently misread file would make every number we report wrong.
@@ -72,3 +72,14 @@ Full rules: [attribution.md](attribution.md).
 
   Any other error is a bug and crashes with its stack. `--depth 0` is allowed and shows only `main`.
 - **Tests import core's source** through a vitest alias, plus TS `paths` in `tsconfig.test.json`, so `npm test` needs no build step.
+
+## 2026-12-04: Fixes from the whole-branch review
+
+- **The r1cs header check counts public signals only.** circom's `--O1`/`--O2` can substitute away a private input (`echo.circom`: `d <== a`), leaving `nPrvIn` above the private-input wires actually present. The old check `1 + out + pubIn + prvIn <= nWires` rejected such valid circuits, including every zero-constraint circuit at O1. snarkjs accepts them.
+- **The bus-folding rule "parent is not a candidate, so fold" was replaced.** It also folded real subcomponents of bus-only templates and of a `main` with only buses (`busmain`, `busonly` fixtures).
+  - Now a path with no direct signals gets the largest template id beneath it. This relies on circom's post-order id numbering.
+  - Then one rule remains: a path folds into its shallowest prefix with the same template id.
+- **Unexpected I/O failures are typed.** These surface as `CompileError` or `CircomLensError` with an actionable message, never as raw Node errors with a stack:
+  - circom output above 64 MiB
+  - no usable temp directory
+  - circom exiting 0 without writing outputs

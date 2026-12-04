@@ -7,7 +7,13 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 
-import { CircomNotFoundError, CircomVersionError, CompileError, SourceFileError } from "../errors.js";
+import {
+  CircomLensError,
+  CircomNotFoundError,
+  CircomVersionError,
+  CompileError,
+  SourceFileError,
+} from "../errors.js";
 import { parseCircomDiagnostics, type Diagnostic } from "./diagnostics.js";
 
 export type Optimization = "O0" | "O1" | "O2";
@@ -55,6 +61,9 @@ function run(bin: string, args: readonly string[]): Promise<RunResult> {
           ),
         );
       }
+      if (err.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
+        return reject(new CompileError(`circom wrote more than ${MAX_OUTPUT / 1024 / 1024} MiB of output; aborted`, []));
+      }
       if (err.signal) return resolvePromise({ exitCode: -1, output: `${output}\ncircom was terminated by ${err.signal}` });
       reject(err);
     });
@@ -84,6 +93,27 @@ function describeFailure(source: string, diagnostics: readonly Diagnostic[]): st
   return `circom failed to compile ${source}: ${first.message}${where}`;
 }
 
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+async function makeOutDir(): Promise<string> {
+  try {
+    return await mkdtemp(join(tmpdir(), "circom-lens-"));
+  } catch (err) {
+    throw new CircomLensError(`could not create a temporary directory in ${tmpdir()}: ${errorMessage(err)}`);
+  }
+}
+
+async function readOutput(path: string): Promise<Buffer> {
+  try {
+    return await readFile(path);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+    throw new CompileError(`circom exited successfully but did not write ${basename(path)}`, []);
+  }
+}
+
 /** Compile `source` with circom into a temp dir and return the .r1cs bytes and .sym text. */
 export async function compileCircuit(opts: CompileOptions): Promise<CompileOutput> {
   const env = opts.env ?? process.env;
@@ -95,7 +125,7 @@ export async function compileCircuit(opts: CompileOptions): Promise<CompileOutpu
   if (info === undefined || !info.isFile()) throw new SourceFileError(`no such circuit file: ${source}`);
 
   const version = await circomVersion(bin);
-  const outDir = await mkdtemp(join(tmpdir(), "circom-lens-"));
+  const outDir = await makeOutDir();
   try {
     const args = [source, "--r1cs", "--sym", `--${optimization}`, "-o", outDir];
     for (const dir of opts.includeDirs ?? []) args.push("-l", resolve(dir));
@@ -114,8 +144,8 @@ export async function compileCircuit(opts: CompileOptions): Promise<CompileOutpu
 
     const stem = basename(source, extname(source));
     return {
-      r1cs: await readFile(join(outDir, `${stem}.r1cs`)),
-      sym: await readFile(join(outDir, `${stem}.sym`), "utf8"),
+      r1cs: await readOutput(join(outDir, `${stem}.r1cs`)),
+      sym: (await readOutput(join(outDir, `${stem}.sym`))).toString("utf8"),
       circomVersion: version,
       optimization,
       warnings: diagnostics.filter((d) => d.severity === "warning"),

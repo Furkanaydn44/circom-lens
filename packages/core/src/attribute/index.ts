@@ -37,34 +37,44 @@ function properPrefixes(path: string): string[] {
 }
 
 /**
- * Map every distinct candidate path to its instance path.
+ * Template id of every path that can hold signals: the candidates (parents of
+ * signal names) plus each of their prefixes that holds none directly.
  *
- * .sym componentId identifies a template instantiation, not an instance, and
- * bus fields add path segments that are not components. Two rules undo that:
- *   1. Bus inside an instance: a candidate with a proper prefix that is a
- *      candidate of the same template id belongs to that prefix
- *      (main.pt -> main, when main.pt.x and main.out both come from main's template).
- *   2. Bus-only template: a candidate whose parent is not a candidate is a bus
- *      of its parent (main.ob.p -> main.ob).
- * Repeated until nothing changes; every step shortens a path, so it terminates.
+ * A prefix with no direct signals is a component whose signals are all buses
+ * (main.ob, whose signals are main.ob.p.x ...), or a main that has only buses.
+ * It gets the largest template id beneath it: circom 2.2.3 numbers template
+ * instantiations in post-order (a template after every template it uses), so
+ * that is the component's own id, carried by its bus fields.
  */
-function resolveInstances(candidates: ReadonlyMap<string, number>): Map<string, string> {
-  const resolved = new Map<string, string>([...candidates.keys()].map((p) => [p, p]));
-  for (;;) {
-    const current = new Map<string, number>();
-    for (const [original, path] of resolved) current.set(path, candidates.get(original)!);
-
-    const step = new Map<string, string>();
-    for (const [path, templateId] of current) {
-      const busOwner = properPrefixes(path).find((p) => current.get(p) === templateId);
-      if (busOwner !== undefined) step.set(path, busOwner);
-      else if (path !== ROOT && path.includes(".") && !current.has(parentPath(path))) {
-        step.set(path, parentPath(path));
-      }
+function templateIds(candidates: ReadonlyMap<string, number>): Map<string, number> {
+  const ids = new Map(candidates);
+  const implied = new Map<string, number>();
+  for (const [path, id] of candidates) {
+    for (const prefix of properPrefixes(path)) {
+      if (!candidates.has(prefix)) implied.set(prefix, Math.max(implied.get(prefix) ?? id, id));
     }
-    if (step.size === 0) return resolved;
-    for (const [original, path] of resolved) resolved.set(original, step.get(path) ?? path);
   }
+  if (!candidates.has(ROOT) && !implied.has(ROOT) && candidates.size > 0) {
+    implied.set(ROOT, Math.max(...candidates.values()));
+  }
+  for (const [path, id] of implied) ids.set(path, id);
+  return ids;
+}
+
+/**
+ * Instance path of every path in `ids`. Bus fields add path segments that are
+ * not components, but they carry their owner's template id, so a path belongs
+ * to its shallowest proper prefix with the same template id (main.pt -> main,
+ * main.ob.p -> main.ob). A real subcomponent has its own template id (a
+ * template cannot contain itself with the same parameters), so it stays.
+ */
+function resolveInstances(ids: ReadonlyMap<string, number>): Map<string, string> {
+  const resolved = new Map<string, string>();
+  for (const [path, id] of ids) {
+    const owners = properPrefixes(path).filter((p) => ids.get(p) === id);
+    resolved.set(path, owners.at(-1) ?? path);
+  }
+  return resolved;
 }
 
 /** Build the instance index from .sym entries. */
@@ -74,11 +84,12 @@ export function buildComponentIndex(entries: readonly SymEntry[]): ComponentInde
     const path = parentPath(e.name);
     if (!candidates.has(path)) candidates.set(path, e.componentId);
   }
-  const resolved = resolveInstances(candidates);
+  const ids = templateIds(candidates);
+  const resolved = resolveInstances(ids);
 
   const instances = new Map<string, { templateId: number }>();
-  for (const [candidate, path] of resolved) {
-    if (!instances.has(path)) instances.set(path, { templateId: candidates.get(candidate)! });
+  for (const [path, instance] of resolved) {
+    if (path === instance) instances.set(path, { templateId: ids.get(path)! });
   }
   const sorted = new Map([...instances].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 

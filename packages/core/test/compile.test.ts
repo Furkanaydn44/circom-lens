@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import {
+  CircomLensError,
   CircomNotFoundError,
   CompileError,
   SourceFileError,
@@ -76,5 +77,50 @@ describe.skipIf(!hasCircom)("compileCircuit", () => {
       const out = await compileCircuit({ source: join(dir, "nested.circom"), optimization: "O0" });
       expect(parseR1cs(out.r1cs).header.nWires).toBe(8);
     });
+  });
+});
+
+// Unexpected I/O failures must surface as CircomLensError (message only in the CLI), never raw Node errors.
+describe("compileCircuit I/O failures", () => {
+  let dir: string;
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), "circom-lens-fake-"));
+  });
+  afterAll(() => rm(dir, { recursive: true, force: true }));
+
+  /** A stand-in circom that reports version 2.2.3 and runs `body` for a compile. */
+  async function fakeCircom(name: string, body: string): Promise<string> {
+    const path = join(dir, name);
+    await writeFile(path, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "circom compiler 2.2.3"; exit 0; fi\n${body}\n`);
+    await chmod(path, 0o755);
+    return path;
+  }
+
+  test("circom exiting 0 without writing outputs", async () => {
+    const bin = await fakeCircom("silent", "exit 0");
+    const run = compileCircuit({ source: NESTED, env: { CIRCOM_PATH: bin } });
+    await expect(run).rejects.toThrow(CircomLensError);
+    await expect(run).rejects.toThrow(/did not write/);
+  });
+
+  test("circom flooding its output", async () => {
+    const bin = await fakeCircom("noisy", "head -c 70000000 /dev/zero; exit 0");
+    const run = compileCircuit({ source: NESTED, env: { CIRCOM_PATH: bin } });
+    await expect(run).rejects.toThrow(CircomLensError);
+    await expect(run).rejects.toThrow(/output/);
+  });
+
+  test("an unusable temp directory", async () => {
+    const bin = await fakeCircom("ok", "exit 0");
+    const saved = process.env["TMPDIR"];
+    process.env["TMPDIR"] = join(dir, "missing", "deeper");
+    try {
+      const run = compileCircuit({ source: NESTED, env: { CIRCOM_PATH: bin } });
+      await expect(run).rejects.toThrow(CircomLensError);
+      await expect(run).rejects.toThrow(/temporary directory/);
+    } finally {
+      if (saved === undefined) delete process.env["TMPDIR"];
+      else process.env["TMPDIR"] = saved;
+    }
   });
 });
