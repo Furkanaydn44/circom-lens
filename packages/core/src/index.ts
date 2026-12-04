@@ -43,3 +43,9 @@ export {
   type TemplateBreakdownResult,
   type TemplateRow,
 } from "./templates/index.js";
+export {
+  UnsupportedEstimateError,
+  estimateVerifierGas,
+  type GasEstimate,
+  type ProofSystem,
+} from "./cost/index.js";

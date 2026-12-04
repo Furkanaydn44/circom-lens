@@ -107,3 +107,14 @@ Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from 
 - **Blind spots.** In these cases the name is unknown, never wrong:
   - components assigned inside functions or through macros
   - templates defined in files reached in ways the scanner does not model
+
+## 2026-12-04: Verifier gas estimate and the `cost` command
+
+- **Formulas** (CLAUDE.md §7), BN254, with n = public inputs + public outputs (snarkjs counts both as public signals):
+  - Groth16: `181k + 6k·n` to `207k + 7.16k·n`. The two published sources disagree, so the result is a range.
+  - FFLONK: `200k + 0.9k·n`, a single value.
+- **PLONK is rejected** with `UnsupportedEstimateError` until we have measured it. A guessed number would be worse than none.
+- **Every estimate is `confidence: "unvalidated"`** until the snarkjs verifiers are deployed and measured in Foundry (week 3). The assumptions spell out that gas does not depend on constraint count.
+- **The tip about hashing public signals** appears only when n > 1. It states the n = 1 estimate and says that the hash costs extra constraints.
+- **`cost <file.circom>`** compiles the circuit and reads the public signal count from the `.r1cs` header. It does not run the full analysis, because names and attribution are not needed.
+- **The CLI is split into command modules** (`commands/*.ts`), each with its own usage text and option set. `run.ts` dispatches on the first argument and maps errors to exit codes.

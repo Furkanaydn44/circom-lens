@@ -1,4 +1,4 @@
-import type { BreakdownResult, TemplateBreakdownResult } from "@circom-lens/core";
+import type { BreakdownResult, GasEstimate, TemplateBreakdownResult } from "@circom-lens/core";
 
 const FOOTER_O0 =
   "% = share of non-linear constraints. At O0, TOTAL includes linear constraints that O1/O2 builds mostly remove.";
@@ -85,5 +85,14 @@ export function formatTemplateTable(result: TemplateBreakdownResult): string {
     out.push("Unnamed templates show as template#<id>; see templateNameIssues in --json.");
   }
   out.push(footer(result.optimization), "");
+  return out.join("\n");
+}
+
+/** Plain-text gas estimate: summary, formula, assumptions, tips. */
+export function formatCost(estimate: GasEstimate): string {
+  const out = [estimate.summary, `formula: ${estimate.formula}`, "assumptions:"];
+  for (const a of estimate.assumptions) out.push(`- ${a}`);
+  for (const t of estimate.tips) out.push(`tip: ${t}`);
+  out.push("");
   return out.join("\n");
 }

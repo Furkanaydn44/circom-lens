@@ -10,6 +10,7 @@ const FIXTURES = join(import.meta.dirname, "..", "..", "core", "test", "fixtures
 const NESTED = join(FIXTURES, "nested.circom");
 const ARRAYS = join(FIXTURES, "arrays.circom");
 const TEMPLATES = join(FIXTURES, "templates.circom");
+const MULTIPLIER = join(FIXTURES, "multiplier.circom");
 
 async function cli(argv: string[], env: Record<string, string | undefined> = process.env) {
   let stdout = "";
@@ -21,6 +22,54 @@ async function cli(argv: string[], env: Record<string, string | undefined> = pro
   });
   return { code, stdout, stderr };
 }
+
+describe("help", () => {
+  test("--help prints the global usage", async () => {
+    const r = await cli(["--help"]);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain("circom-lens breakdown");
+    expect(r.stdout).toContain("circom-lens cost");
+  });
+
+  test.each(["breakdown", "cost"])("%s --help prints that command's usage", async (command) => {
+    const r = await cli([command, "--help"]);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain(`circom-lens ${command} `);
+  });
+});
+
+describe("cost", () => {
+  test("prints the estimate for a public signal count", async () => {
+    const r = await cli(["cost", "--system", "groth16", "--public-inputs", "3"]);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain("groth16 verifier ≈ 199k–228k gas for 3 public signals");
+    expect(r.stdout).toContain("formula: 181k + 6k·n … 207k + 7.16k·n");
+    expect(r.stdout).toContain("- verifier gas depends on the proof system and the number of public signals");
+    expect(r.stdout).toContain("Hashing the 3 public signals");
+  });
+
+  test("--json prints the estimate object", async () => {
+    const r = await cli(["cost", "--system", "fflonk", "--public-inputs", "0", "--json"]);
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.stdout)).toMatchObject({ proofSystem: "fflonk", gas: { low: 200_000, high: 200_000 } });
+  });
+
+  test("plonk exits 1 with the reason", async () => {
+    const r = await cli(["cost", "--system", "plonk", "--public-inputs", "1"]);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("PLONK verifier gas has not been measured yet");
+  });
+
+  test.each([
+    [["cost", "--system", "groth16"]],
+    [["cost", "--public-inputs", "2"]],
+    [["cost", "--system", "foo", "--public-inputs", "2"]],
+    [["cost", "--system", "groth16", "--public-inputs", "-1"]],
+    [["cost", "x.circom", "--system", "groth16", "--public-inputs", "2"]],
+  ])("%j is a usage error", async (argv) => {
+    expect((await cli(argv)).code).toBe(2);
+  });
+});
 
 describe("usage errors", () => {
   test("an unknown command prints usage and exits 2", async () => {
@@ -128,6 +177,12 @@ describe.skipIf(!hasCircom)("breakdown", () => {
     const r = await cli(["breakdown", broken]);
     expect(r.code).toBe(1);
     expect(r.stderr).toMatch(/broken\.circom:6:5: error\[P1012\]: illegal expression/);
+  });
+
+  test("cost <file.circom> counts the circuit's public signals", async () => {
+    const r = await cli(["cost", MULTIPLIER, "--system", "groth16"]);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(/^groth16 verifier ≈ \S+ gas for \d+ public signals? \(unvalidated estimate\)$/m);
   });
 
   test("--by template prints one row per template instantiation", async () => {
