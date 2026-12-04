@@ -12,3 +12,8 @@ export class R1csFormatError extends CircomLensError {
 export class SymFormatError extends CircomLensError {
   override name = "SymFormatError";
 }
+
+/** An internal consistency check failed: a bug in circom-lens, not in the user's input. */
+export class InvariantError extends CircomLensError {
+  override name = "InvariantError";
+}

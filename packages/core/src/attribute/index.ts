@@ -21,7 +21,8 @@ export function splitPath(name: string): string[] {
   return name.split(".");
 }
 
-function parentPath(path: string): string {
+/** Path of the enclosing component; ROOT for single-segment paths. */
+export function parentPath(path: string): string {
   const dot = path.lastIndexOf(".");
   return dot < 0 ? ROOT : path.slice(0, dot);
 }
