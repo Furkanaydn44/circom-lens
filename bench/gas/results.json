@@ -1,0 +1,354 @@
+{
+  "tools": {
+    "circom": "circom compiler 2.2.3",
+    "snarkjs": "0.7.6",
+    "forge": "forge Version: 1.5.1-stable",
+    "solc": "0.8.30",
+    "evm": "prague"
+  },
+  "metric": "gas of an external call to verifyProof from a contract (call overhead included; transaction base cost and outer calldata excluded)",
+  "samplesPerPoint": 5,
+  "points": [
+    {
+      "system": "groth16",
+      "publicSignals": 1,
+      "constraints": 1,
+      "samples": [
+        190977,
+        190977,
+        190977,
+        190977,
+        190977
+      ],
+      "gas": {
+        "min": 190977,
+        "max": 190977
+      }
+    },
+    {
+      "system": "groth16",
+      "publicSignals": 2,
+      "constraints": 1,
+      "samples": [
+        197772,
+        197772,
+        197772,
+        197772,
+        197772
+      ],
+      "gas": {
+        "min": 197772,
+        "max": 197772
+      }
+    },
+    {
+      "system": "groth16",
+      "publicSignals": 4,
+      "constraints": 1,
+      "samples": [
+        211313,
+        211313,
+        211313,
+        211313,
+        211313
+      ],
+      "gas": {
+        "min": 211313,
+        "max": 211313
+      }
+    },
+    {
+      "system": "groth16",
+      "publicSignals": 8,
+      "constraints": 1,
+      "samples": [
+        238206,
+        238206,
+        238206,
+        238206,
+        238206
+      ],
+      "gas": {
+        "min": 238206,
+        "max": 238206
+      }
+    },
+    {
+      "system": "groth16",
+      "publicSignals": 16,
+      "constraints": 1,
+      "samples": [
+        292158,
+        292158,
+        292158,
+        292158,
+        292158
+      ],
+      "gas": {
+        "min": 292158,
+        "max": 292158
+      }
+    },
+    {
+      "system": "groth16",
+      "publicSignals": 32,
+      "constraints": 1,
+      "samples": [
+        400062,
+        400062,
+        400062,
+        400062,
+        400062
+      ],
+      "gas": {
+        "min": 400062,
+        "max": 400062
+      }
+    },
+    {
+      "system": "plonk",
+      "publicSignals": 1,
+      "constraints": 1,
+      "samples": [
+        262374,
+        262582,
+        262888,
+        263206,
+        263414
+      ],
+      "gas": {
+        "min": 262374,
+        "max": 263414
+      }
+    },
+    {
+      "system": "plonk",
+      "publicSignals": 2,
+      "constraints": 1,
+      "samples": [
+        262287,
+        263327,
+        263645,
+        263853,
+        263951
+      ],
+      "gas": {
+        "min": 262287,
+        "max": 263951
+      }
+    },
+    {
+      "system": "plonk",
+      "publicSignals": 4,
+      "constraints": 1,
+      "samples": [
+        263697,
+        264627,
+        264835,
+        265875,
+        266291
+      ],
+      "gas": {
+        "min": 263697,
+        "max": 266291
+      }
+    },
+    {
+      "system": "plonk",
+      "publicSignals": 8,
+      "constraints": 1,
+      "samples": [
+        269889,
+        271039,
+        271039,
+        271137,
+        271345
+      ],
+      "gas": {
+        "min": 269889,
+        "max": 271345
+      }
+    },
+    {
+      "system": "plonk",
+      "publicSignals": 16,
+      "constraints": 1,
+      "samples": [
+        275017,
+        276057,
+        276057,
+        277305,
+        278247
+      ],
+      "gas": {
+        "min": 275017,
+        "max": 278247
+      }
+    },
+    {
+      "system": "plonk",
+      "publicSignals": 32,
+      "constraints": 1,
+      "samples": [
+        288870,
+        289078,
+        290950,
+        291672,
+        292504
+      ],
+      "gas": {
+        "min": 288870,
+        "max": 292504
+      }
+    },
+    {
+      "system": "fflonk",
+      "publicSignals": 1,
+      "constraints": 1,
+      "samples": [
+        184220,
+        184220,
+        184220,
+        184220,
+        184220
+      ],
+      "gas": {
+        "min": 184220,
+        "max": 184220
+      }
+    },
+    {
+      "system": "fflonk",
+      "publicSignals": 2,
+      "constraints": 1,
+      "samples": [
+        185150,
+        185150,
+        185150,
+        185150,
+        185150
+      ],
+      "gas": {
+        "min": 185150,
+        "max": 185150
+      }
+    },
+    {
+      "system": "fflonk",
+      "publicSignals": 4,
+      "constraints": 1,
+      "samples": [
+        186853,
+        186853,
+        186853,
+        186853,
+        186853
+      ],
+      "gas": {
+        "min": 186853,
+        "max": 186853
+      }
+    },
+    {
+      "system": "fflonk",
+      "publicSignals": 8,
+      "constraints": 1,
+      "samples": [
+        190273,
+        190273,
+        190273,
+        190273,
+        190273
+      ],
+      "gas": {
+        "min": 190273,
+        "max": 190273
+      }
+    },
+    {
+      "system": "fflonk",
+      "publicSignals": 16,
+      "constraints": 1,
+      "samples": [
+        196925,
+        196925,
+        196925,
+        196925,
+        196925
+      ],
+      "gas": {
+        "min": 196925,
+        "max": 196925
+      }
+    },
+    {
+      "system": "fflonk",
+      "publicSignals": 32,
+      "constraints": 1,
+      "samples": [
+        210192,
+        210192,
+        210192,
+        210192,
+        210192
+      ],
+      "gas": {
+        "min": 210192,
+        "max": 210192
+      }
+    }
+  ],
+  "sizeCheck": {
+    "note": "n = 1 with 1000 extra constraints, compared with the n = 1 point above",
+    "points": [
+      {
+        "system": "groth16",
+        "publicSignals": 1,
+        "constraints": 1001,
+        "samples": [
+          190977,
+          190977,
+          190977,
+          190977,
+          190977
+        ],
+        "gas": {
+          "min": 190977,
+          "max": 190977
+        }
+      },
+      {
+        "system": "plonk",
+        "publicSignals": 1,
+        "constraints": 1001,
+        "samples": [
+          261691,
+          262939,
+          263037,
+          263453,
+          264187
+        ],
+        "gas": {
+          "min": 261691,
+          "max": 264187
+        }
+      },
+      {
+        "system": "fflonk",
+        "publicSignals": 1,
+        "constraints": 1001,
+        "samples": [
+          184548,
+          184548,
+          184548,
+          184548,
+          184548
+        ],
+        "gas": {
+          "min": 184548,
+          "max": 184548
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+# Foundry project for bench/gas/measure.mjs. Sources are generated.
+[profile.default]
+src = "generated"
+test = "generated"
+out = "out"
+libs = ["lib"]
+solc = "0.8.30"
+evm_version = "prague"
+optimizer = true
+optimizer_runs = 200

@@ -4,3 +4,9 @@ build/
 coverage/
 *.tsbuildinfo
 .DS_Store
+
+# gas benchmark (bench/gas/measure.mjs)
+bench/gas/lib/
+bench/gas/out/
+bench/gas/cache/
+bench/gas/generated/
