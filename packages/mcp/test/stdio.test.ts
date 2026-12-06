@@ -45,6 +45,23 @@ describe.skipIf(!hasCircom)("stdio entry point", () => {
     }
   });
 
+  test("announces its root on stderr at startup", async () => {
+    const child = spawn(process.execPath, [MAIN], { cwd: FIXTURES, env: env(), stdio: ["pipe", "pipe", "pipe"] });
+    try {
+      const line = await new Promise<string>((resolve, reject) => {
+        let stderr = "";
+        child.stderr.on("data", (chunk: Buffer) => {
+          stderr += chunk.toString();
+          if (stderr.includes("\n")) resolve(stderr.split("\n")[0]!);
+        });
+        child.on("close", () => reject(new Error(`exited early: ${stderr}`)));
+      });
+      expect(line).toBe(`circom-lens-mcp: root ${FIXTURES}`);
+    } finally {
+      child.kill();
+    }
+  });
+
   test("a bad environment exits 1 with a one-line message", async () => {
     const child = spawn(process.execPath, [MAIN], {
       cwd: FIXTURES,

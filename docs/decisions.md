@@ -148,6 +148,7 @@ Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from 
 
 - **A separate package, `circom-lens-mcp`, with its own bin.** It is the only package that depends on `@modelcontextprotocol/sdk` and `zod`, so `core` and the `circom-lens` CLI stay dependency-free. Installing them grew `node_modules` from 108 MB to 137 MB. Users run it with `npx -y circom-lens-mcp`.
 - **File access is confined to a root:** `CIRCOM_LENS_ROOT`, or else the server's working directory.
+  - An *implicit* root of `/` or the home directory is refused at startup: some clients (Claude Desktop) do not start servers in the project, and confining to `/` would silently confine nothing. An explicit `CIRCOM_LENS_ROOT` is always accepted. The server prints its root to stderr at startup.
   - Every path argument and include dir is resolved against the root and checked *after* `realpath`. This catches `..`, absolute paths and symlinks that leave the root.
   - Before circom runs, the source scanner lists every file the circuit includes, and each must be inside the root. A prompt-injected agent therefore cannot point circom at a file outside the root and read it back through compiler errors.
   - Limit: the check relies on the scanner resolving includes the way circom does (the file's directory, then `-l` dirs).

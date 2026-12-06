@@ -117,6 +117,14 @@ describe("readConfig", () => {
     expect(await readConfig(env, root)).toMatchObject({ root: outside, timeoutMs: 5000 });
   });
 
+  test("refuses an implicit root of / or the home directory", async () => {
+    const { root } = await layout();
+    await expect(readConfig({}, "/")).rejects.toThrow(/working directory \/ is too broad.*set CIRCOM_LENS_ROOT/);
+    await expect(readConfig({ HOME: root }, root)).rejects.toThrow(/is too broad/);
+    // An explicit root is the user's choice.
+    expect((await readConfig({ CIRCOM_LENS_ROOT: root, HOME: root }, "/")).root).toBe(root);
+  });
+
   test("rejects a bad timeout or a missing root", async () => {
     const { root } = await layout();
     await expect(readConfig({ CIRCOM_LENS_TIMEOUT_MS: "5" }, root)).rejects.toThrow(

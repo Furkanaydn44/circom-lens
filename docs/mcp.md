@@ -19,7 +19,8 @@ claude mcp add circom-lens -- npx -y circom-lens-mcp
   "mcpServers": {
     "circom-lens": {
       "command": "npx",
-      "args": ["-y", "circom-lens-mcp"]
+      "args": ["-y", "circom-lens-mcp"],
+      "env": { "CIRCOM_LENS_ROOT": "${workspaceFolder}" }
     }
   }
 }
@@ -43,11 +44,11 @@ claude mcp add circom-lens -- npx -y circom-lens-mcp
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `CIRCOM_LENS_ROOT` | the server's working directory | Every path a tool receives is resolved against this directory and must stay inside it, after symlinks are resolved. Every file a circuit includes must be inside it too, so `node_modules/circomlib` should live under the root. |
+| `CIRCOM_LENS_ROOT` | the server's working directory, unless that is `/` or your home directory (then the server refuses to start) | Every path a tool receives is resolved against this directory and must stay inside it, after symlinks are resolved. Every file a circuit includes must resolve inside it too, so `node_modules/circomlib` should live under the root. An include that cannot be resolved is rejected before circom runs. |
 | `CIRCOM_LENS_TIMEOUT_MS` | `120000` | circom is stopped after this many milliseconds (minimum `1000`). |
 | `CIRCOM_PATH` | `circom` on `PATH` | The circom binary to run. |
 
-If a variable is invalid, the server prints `circom-lens-mcp: <reason>` to stderr and exits with code 1.
+At startup the server prints `circom-lens-mcp: root <path>` to stderr. If a variable is invalid, it prints `circom-lens-mcp: <reason>` instead and exits with code 1.
 
 ## Tools
 
@@ -56,9 +57,9 @@ Paths are relative to the root. Results carry a one-line summary and the same da
 | Tool | Input | Returns |
 |---|---|---|
 | `compile_circuit` | `path`, `optimization?` (`O0` default, `O1`, `O2`), `include_dirs?` | Totals: constraints, linear, non-linear, wires, public/private signals. On a compile error it returns `success: false` with circom's errors at `file:line`. |
-| `constraint_breakdown` | the same, plus `top_n?` (15), `max_depth?` (3), `group_by?` (`instance` \| `template`) | Components or templates ranked by non-linear constraints, with self and cumulative counts and percentages. |
+| `constraint_breakdown` | the same, plus `top_n?` (15), `max_depth?` (3, instance rows only), `group_by?` (`instance` \| `template`) | Components or templates ranked by non-linear constraints, with self and cumulative counts and percentages. |
 | `diff_circuits` | `after_path`, plus exactly one of `before_path` or `git_ref`; the same options | Total deltas, plus the components or templates that were added, removed or changed, ranked by non-linear delta. With `git_ref`, `after_path` is compared with its committed version at that ref. |
-| `estimate_costs` | `proof_system` (`groth16` \| `fflonk`), `public_inputs` | A verifier gas range, with its formula and assumptions. |
+| `estimate_costs` | `proof_system` (`groth16` \| `fflonk`; `plonk` returns an error until it is measured), `public_inputs`, `curve?` (`bn254` only) | A verifier gas range, with its formula and assumptions. |
 
 ## Prompts
 

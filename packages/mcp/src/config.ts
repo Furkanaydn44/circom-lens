@@ -1,5 +1,6 @@
 /** Server configuration from the environment: the file-access root and the circom timeout. */
 import { realpath } from "node:fs/promises";
+import { homedir } from "node:os";
 import { resolve } from "node:path";
 
 import { CircomLensError } from "@circom-lens/core";
@@ -38,5 +39,23 @@ export async function readConfig(env: Readonly<Record<string, string | undefined
   } catch (err) {
     throw new ConfigError(`CIRCOM_LENS_ROOT ${rawRoot ?? wanted} does not exist (${(err as Error).message})`);
   }
+  // Clients that do not start servers in the project (Claude Desktop) often use / or the home
+  // directory; confining to those would silently confine to nothing. An explicit root is allowed.
+  if (rawRoot === undefined && (root === "/" || root === (await realHome(env)))) {
+    throw new ConfigError(
+      `the working directory ${root} is too broad to be the allowed root; set CIRCOM_LENS_ROOT to your circuits' directory`,
+    );
+  }
   return { root, timeoutMs, env };
+}
+
+async function realHome(env: Readonly<Record<string, string | undefined>>): Promise<string | undefined> {
+  const home = env["HOME"] ?? homedir();
+  try {
+    return await realpath(home);
+  } catch (err) {
+    // A missing home directory cannot be the root; anything else is unexpected.
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw err;
+  }
 }

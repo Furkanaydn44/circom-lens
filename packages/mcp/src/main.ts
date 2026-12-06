@@ -13,4 +13,5 @@ try {
   process.stderr.write(`circom-lens-mcp: ${err.message}\n`);
   process.exit(1);
 }
+process.stderr.write(`circom-lens-mcp: root ${config.root}\n`);
 await createServer(config).connect(new StdioServerTransport());
