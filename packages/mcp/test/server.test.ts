@@ -26,6 +26,34 @@ describe("server", () => {
   });
 });
 
+describe("prompts", () => {
+  test("lists the prompts", async () => {
+    const { prompts } = await (await connect(config)).listPrompts();
+    expect(prompts.map((p) => p.name).sort()).toEqual(["optimize-circuit", "review-circuit-cost"]);
+  });
+
+  test("optimize-circuit names the path and the workflow", async () => {
+    const r = await (await connect(config)).getPrompt({ name: "optimize-circuit", arguments: { path: "a.circom" } });
+    expect(r.messages).toHaveLength(1);
+    const msg = r.messages[0]!;
+    expect(msg.role).toBe("user");
+    const body = msg.content.type === "text" ? msg.content.text : "";
+    expect(body).toContain("constraint_breakdown on it twice");
+    expect(body).toContain("a.circom");
+  });
+
+  test("review-circuit-cost defaults to groth16 and takes fflonk", async () => {
+    const client = await connect(config);
+    const body = async (args: Record<string, string>) => {
+      const r = await client.getPrompt({ name: "review-circuit-cost", arguments: args });
+      const c = r.messages[0]!.content;
+      return c.type === "text" ? c.text : "";
+    };
+    expect(await body({ path: "a.circom" })).toContain('proof_system "groth16"');
+    expect(await body({ path: "a.circom", proof_system: "fflonk" })).toContain('proof_system "fflonk"');
+  });
+});
+
 describe("estimate_costs", () => {
   test("returns the gas range as structured content", async () => {
     const client = await connect(config);

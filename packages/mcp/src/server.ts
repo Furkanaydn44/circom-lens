@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 import type { ServerConfig } from "./config.js";
+import { registerPrompts } from "./prompts.js";
 import { registerBreakdownTool } from "./tools/breakdown.js";
 import { registerCompileTool } from "./tools/compile.js";
 import { registerCostTool } from "./tools/cost.js";
@@ -17,5 +18,6 @@ export function createServer(config: ServerConfig): McpServer {
   registerBreakdownTool(server, config);
   registerDiffTool(server, config);
   registerCostTool(server);
+  registerPrompts(server);
   return server;
 }

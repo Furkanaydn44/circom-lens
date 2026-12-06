@@ -1,0 +1,75 @@
+# circom-lens MCP server
+
+`circom-lens-mcp` gives an AI agent (Claude Code, Cursor, Claude Desktop, any MCP client) deterministic constraint-cost data for Circom circuits. It speaks MCP over stdio. It never calls an LLM: the tools return compact JSON, and the agent does the reasoning.
+
+You need Node.js ≥ 22 and [`circom`](https://docs.circom.io/getting-started/installation/) ≥ 2.1 on `PATH` (or set `CIRCOM_PATH`).
+
+## Install
+
+**Claude Code** — run this in your circuit project:
+
+```bash
+claude mcp add circom-lens -- npx -y circom-lens-mcp
+```
+
+**Cursor** — `.cursor/mcp.json` in your project:
+
+```json
+{
+  "mcpServers": {
+    "circom-lens": {
+      "command": "npx",
+      "args": ["-y", "circom-lens-mcp"]
+    }
+  }
+}
+```
+
+**Claude Desktop** — `claude_desktop_config.json`. Claude Desktop does not start servers in your project, so set the root explicitly:
+
+```json
+{
+  "mcpServers": {
+    "circom-lens": {
+      "command": "npx",
+      "args": ["-y", "circom-lens-mcp"],
+      "env": { "CIRCOM_LENS_ROOT": "/absolute/path/to/your/circuits" }
+    }
+  }
+}
+```
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CIRCOM_LENS_ROOT` | the server's working directory | Every path a tool receives is resolved against this directory and must stay inside it, after symlinks are resolved. Every file a circuit includes must be inside it too, so `node_modules/circomlib` should live under the root. |
+| `CIRCOM_LENS_TIMEOUT_MS` | `120000` | circom is stopped after this many milliseconds (minimum `1000`). |
+| `CIRCOM_PATH` | `circom` on `PATH` | The circom binary to run. |
+
+If a variable is invalid, the server prints `circom-lens-mcp: <reason>` to stderr and exits with code 1.
+
+## Tools
+
+Paths are relative to the root. Results carry a one-line summary and the same data as JSON, and every list is bounded (`top_n`, with `truncated` and `omittedRows`).
+
+| Tool | Input | Returns |
+|---|---|---|
+| `compile_circuit` | `path`, `optimization?` (`O0` default, `O1`, `O2`), `include_dirs?` | Totals: constraints, linear, non-linear, wires, public/private signals. On a compile error it returns `success: false` with circom's errors at `file:line`. |
+| `constraint_breakdown` | the same, plus `top_n?` (15), `max_depth?` (3), `group_by?` (`instance` \| `template`) | Components or templates ranked by non-linear constraints, with self and cumulative counts and percentages. |
+| `diff_circuits` | `after_path`, plus exactly one of `before_path` or `git_ref`; the same options | Total deltas, plus the components or templates that were added, removed or changed, ranked by non-linear delta. With `git_ref`, `after_path` is compared with its committed version at that ref. |
+| `estimate_costs` | `proof_system` (`groth16` \| `fflonk`), `public_inputs` | A verifier gas range, with its formula and assumptions. |
+
+## Prompts
+
+| Prompt | Arguments | Workflow |
+|---|---|---|
+| `optimize-circuit` | `path` | breakdown (instance and template) → explain the largest contributors → change the circuit → `diff_circuits` against `HEAD` → report before/after |
+| `review-circuit-cost` | `path`, `proof_system?` | compile → template breakdown → gas estimate for the circuit's public signals → summary |
+
+## What it does not do
+
+- **Attribution is heuristic.** An `.r1cs` file has no source locations, so constraints are assigned to components from the wires they touch (see [attribution.md](attribution.md)). It is most faithful at `O0`, the default. At `O1`/`O2` circom merges and removes constraints, which blurs it. Every result says `"attribution": "heuristic"` and names its optimization level.
+- **Gas numbers are unvalidated estimates.** They come from published formulas, not from deployed verifiers. Verifier gas depends on the proof system and the number of public signals, **not** on the constraint count. PLONK is not supported until it is measured.
+- **No proving, setup or verification.** It does not wrap snarkjs. Other MCP servers do that.
+- **No soundness checks.** A lower constraint count can mean a missing constraint. Review optimizations for soundness yourself.
