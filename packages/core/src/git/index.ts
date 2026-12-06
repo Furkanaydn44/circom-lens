@@ -19,6 +19,8 @@ export interface Materialized {
   includeDirs: string[];
   /** "<path relative to the repo root>@<ref>", for display. */
   label: string;
+  /** Real path of the working repository's top level; `tree` mirrors it at the ref. */
+  repo: string;
   cleanup(): Promise<void>;
 }
 
@@ -147,7 +149,7 @@ export async function materializeAtRef(opts: {
       const mapped = join(tree, relative(root, real));
       includeDirs.push(isInside(root, real) && (await exists(mapped)) ? mapped : abs);
     }
-    return { tree, source: join(tree, ...rel.split("/")), includeDirs, label: `${rel}@${ref}`, cleanup };
+    return { tree, source: join(tree, ...rel.split("/")), includeDirs, label: `${rel}@${ref}`, repo: root, cleanup };
   } catch (err) {
     await cleanup();
     throw err;

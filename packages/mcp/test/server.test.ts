@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -226,6 +226,29 @@ describe.skipIf(!hasCircom)("diff_circuits", () => {
       const d = r.structuredContent as { before: { source: string }; totalDelta: { constraints: number } };
       expect(d.totalDelta.constraints).toBeGreaterThan(0);
       expect(d.before.source).toBe("c.circom@HEAD");
+    });
+  });
+
+  test.skipIf(!hasGit)("the git_ref side is guarded like the working copy", async () => {
+    await withTempRoot(async (base) => {
+      const root = join(base, "repo");
+      const outside = join(base, "outside");
+      await mkdir(root);
+      await mkdir(outside);
+      await writeFile(join(outside, "secret.circom"), "SECRET_TOKEN_abc123\n");
+      const git = (...args: string[]) =>
+        promisify(execFile)("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args]);
+      await git("init", "-q");
+      await writeFile(join(root, "c.circom"), `include "${join(outside, "secret.circom")}";\n${ONE}`);
+      await git("add", "-A");
+      await git("commit", "-q", "-m", "evil");
+      await writeFile(join(root, "c.circom"), ONE);
+      const client = await connect({ root, timeoutMs: 120_000, env: process.env });
+      const r = await call(client, "diff_circuits", { after_path: "c.circom", git_ref: "HEAD" });
+      expect(r.isError).toBe(true);
+      expect(text(r)).toMatch(/outside the allowed root/);
+      expect(text(r)).not.toContain("SECRET_TOKEN");
+      expect(text(r)).not.toContain("circom-lens-ref-");
     });
   });
 

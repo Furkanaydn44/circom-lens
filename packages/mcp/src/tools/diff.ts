@@ -3,7 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import type { ServerConfig } from "../config.js";
-import { guardCircuit } from "../paths.js";
+import { guardCircuit, guardMaterialized } from "../paths.js";
 import { guarded, ok } from "../result.js";
 import { circuitInput, viewInput } from "./inputs.js";
 
@@ -51,12 +51,11 @@ export function registerDiffTool(server: McpServer, config: ServerConfig): void 
         maxDepth: max_depth,
         groupBy: group_by,
       };
-      // With git_ref the before side is the same repository's history; it is not guarded file by file
-      // (docs/decisions.md).
+      // With git_ref, the materialized "before" tree is guarded like the working copy before circom runs.
       const opts: CompareOptions =
         git_ref === undefined
           ? { ...common, before: (await guardCircuit(config, before_path!, include_dirs)).source }
-          : { ...common, gitRef: git_ref };
+          : { ...common, gitRef: git_ref, checkBefore: (old) => guardMaterialized(config, after_path, old) };
       return ok(await compareCircuits(opts));
     }),
   );

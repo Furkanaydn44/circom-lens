@@ -1,10 +1,11 @@
 /** Compare two analyses of a circuit: total deltas plus a ranked, bounded list of changed components or templates. */
+import { realpath } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 
 import { analyzeCircuit, type Analysis, type CircuitTotals } from "../breakdown/index.js";
 import type { Optimization } from "../circom/index.js";
 import { CircomLensError, CompileError } from "../errors.js";
-import { materializeAtRef } from "../git/index.js";
+import { materializeAtRef, type Materialized } from "../git/index.js";
 import { groupTemplates, parseAnonymous, templateLabel } from "../templates/index.js";
 import type { ComponentNode } from "../tree/index.js";
 
@@ -238,6 +239,11 @@ export type CompareOptions = {
   env?: Readonly<Record<string, string | undefined>>;
   /** Per-compile limit; see CompileOptions.timeoutMs. */
   timeoutMs?: number;
+  /**
+   * With gitRef: called on the materialized "before" side before circom runs on it, so a caller can
+   * vet it (the MCP server confines its includes). Its errors are reported like other ref-side errors.
+   */
+  checkBefore?: (old: Materialized) => Promise<void>;
 } & DiffOptions &
   ({ before: string; gitRef?: never } | { gitRef: string; before?: never });
 
@@ -262,10 +268,14 @@ export async function compareCircuits(opts: CompareOptions): Promise<DiffResult>
   }
   const old = await materializeAtRef({ source: opts.after, ref: opts.gitRef, includeDirs });
   // Errors on the ref side name "<ref>:<path>", not a temp path that is gone by the time they are read.
-  const unmap = (text: string) => text.split(`${old.tree}${sep}`).join(`${opts.gitRef}:`);
   try {
+    // Both spellings: the scanner reports real paths, and tmpdir may itself be a symlink (macOS /var).
+    const realTree = await realpath(old.tree);
+    const unmap = (text: string) =>
+      [old.tree, realTree].reduce((t, dir) => t.split(`${dir}${sep}`).join(`${opts.gitRef}:`), text);
     let before: Analysis;
     try {
+      if (opts.checkBefore !== undefined) await opts.checkBefore(old);
       before = await analyzeCircuit({ ...base, source: old.source, includeDirs: old.includeDirs });
     } catch (err) {
       if (err instanceof CompileError) {
