@@ -27,6 +27,14 @@ const why = !installed
   ? "examples/node_modules missing: run npm --prefix examples install --ignore-scripts"
   : `needs circom ${CIRCOM_VERSION}, found ${circomVersion}`;
 
+// CI sets CIRCOM_LENS_REQUIRE_GOLDEN=1, so a missing prerequisite fails instead of skipping.
+test.runIf(process.env["CIRCOM_LENS_REQUIRE_GOLDEN"] === "1")(
+  "golden prerequisites are present when CIRCOM_LENS_REQUIRE_GOLDEN=1",
+  () => {
+    expect(ready, why).toBe(true);
+  },
+);
+
 const nm = (p: string) => join(EXAMPLES, "node_modules", p);
 const SEMAPHORE = ["-l", nm("@semaphore-protocol/circuits/src"), "-l", nm("circomlib/circuits"), "-l", nm("@zk-kit/binary-merkle-root.circom/src")];
 const ZK_KIT = ["-l", nm("@zk-kit/circuits/circom"), "-l", nm("circomlib/circuits")];

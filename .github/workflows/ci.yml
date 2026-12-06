@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    env:
+      CIRCOM_VERSION: v2.2.3
+      CIRCOM_SHA256: 85342c7ff332d948df7c0c50ecf201e6129349aef550ce873f3c811b79fe53a3
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            examples/package-lock.json
+
+      - name: Install circom
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/bin/circom" \
+            "https://github.com/iden3/circom/releases/download/$CIRCOM_VERSION/circom-linux-amd64"
+          echo "$CIRCOM_SHA256  $RUNNER_TEMP/bin/circom" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/circom"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - run: circom --version
+
+      - run: npm ci
+
+      - name: Install example circuits (golden tests)
+        run: npm --prefix examples ci --ignore-scripts
+
+      - run: npm run typecheck
+
+      - run: npm test
+        env:
+          CIRCOM_LENS_REQUIRE_GOLDEN: "1"
+
+      - name: Pack and run the published packages
+        run: bash scripts/pack-smoke.sh
