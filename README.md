@@ -17,6 +17,8 @@ Withdraw         28421      5360  −23061   −21369
 HashPair         27720      5103  −22617   −21063
 
 non-linear 28421 → 5360 (−23061, −81.1%); total 38247 → 16878 (−21369, −55.9%) at O0; biggest change: MiMCSponge (−28380 non-linear) [heuristic attribution]
+9 more changed rows not shown (raise --top to see them).
+Attribution is heuristic; deltas compare the same optimization level on both sides.
 ```
 
 *A Tornado-style withdrawal circuit, swapping MiMC for Poseidon: −81.1% non-linear constraints. From [examples/](examples/README.md).*
@@ -93,9 +95,10 @@ MultiMux3                85         1     1275  13.2  1615  main.BabyPbk_52_2501
 Num2Bits                  3         3      525   5.4   528  main.BabyPbk_52_2501.pvkBits
 MontgomeryDouble         87         1      348   3.6   348  main.BabyPbk_52_2501.mulFix.segments[0].dblLast
 IsZero                   21         1       42   0.4    42  main.BinaryMerkleRoot_61_2983.IsEqual_37_1440[0].isz
+…
 ```
 
-More than half of Semaphore is the S-box (`Sigma`) of its 22 Poseidon hashes; most of the rest is the Baby Jubjub key derivation. [examples/](examples/README.md) has the exact commands, zk-kit circuits, and the mixer diff above. Their numbers are pinned by golden tests.
+More than half of Semaphore is the S-box (`Sigma`) of its 22 Poseidon hashes; most of the rest is the Baby Jubjub key derivation. [examples/](examples/README.md) has the exact commands, zk-kit circuits, and the mixer diff above. Golden tests pin their totals and the key rows.
 
 ## What it does not do
 

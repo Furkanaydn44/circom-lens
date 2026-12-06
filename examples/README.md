@@ -1,6 +1,6 @@
 # Examples
 
-Real circuits to try circom-lens on. They also serve as golden tests: `packages/cli/test/examples.test.ts` pins every number on this page.
+Real circuits to try circom-lens on. They also serve as golden tests: `packages/cli/test/examples.test.ts` pins each circuit's totals, the Semaphore ranking, the MiMCSponge row and the mixer's non-linear delta. The other numbers on this page are copied from real output.
 
 Third-party circuits are not copied into this repository. `package.json` pins their npm packages, so install them first, from the repository root:
 
@@ -28,7 +28,7 @@ All numbers are at `--O0` (the default) with circom 2.2.3. Other circom versions
 circom-lens breakdown semaphore/main.circom -l node_modules/@semaphore-protocol/circuits/src -l node_modules/circomlib/circuits -l node_modules/@zk-kit/binary-merkle-root.circom/src --by template --sort self --top 8
 ```
 
-The circuit has 9670 non-linear constraints (27623 total). Ranked by the constraints each template generates itself, `Sigma` (the x⁵ S-box inside Poseidon) comes first: the 22 Poseidon hashes (20 Merkle levels, the identity commitment, the nullifier) cost more than half of the circuit. Without `--sort self`, the wrappers `Poseidon` and `PoseidonEx` would top the table with the same share.
+The circuit has 9670 non-linear constraints (27623 total). Ranked by the constraints each template generates itself, `Sigma` (the x⁵ S-box inside Poseidon) comes first: the 22 Poseidon hashes (20 Merkle levels, the identity commitment, the nullifier) cost more than half of the circuit. Without `--sort self`, the wrappers `Poseidon` and `PoseidonEx` would rank right below main's `Semaphore`, with the same share as `Sigma`.
 
 ## zk-kit
 
@@ -62,6 +62,8 @@ MerkleProof      26440      4900  −21540   −20060
 Poseidon             -      5319   +5319   +16644  added
 
 non-linear 28421 → 5360 (−23061, −81.1%); total 38247 → 16878 (−21369, −55.9%) at O0; biggest change: MiMCSponge (−28380 non-linear) [heuristic attribution]
+7 more changed rows not shown (raise --top to see them).
+Attribution is heuristic; deltas compare the same optimization level on both sides.
 ```
 
 Swapping MiMC for Poseidon cuts the non-linear constraints by 81.1%, and with them proving time. Verifier gas does not change: it depends on the proof system and the three public signals, not on the constraint count.

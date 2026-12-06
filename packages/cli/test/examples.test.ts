@@ -16,11 +16,13 @@ const EXAMPLES = join(import.meta.dirname, "..", "..", "..", "examples");
 const CIRCOM_VERSION = "2.2.3";
 
 const installed = existsSync(join(EXAMPLES, "node_modules", "circomlib"));
-const circomVersion = await promisify(execFile)("circom", ["--version"]).then(
+// Probe the binary the CLI will run: CIRCOM_PATH first, like core's compileCircuit.
+const circomBin = process.env["CIRCOM_PATH"] || "circom";
+const circomVersion = await promisify(execFile)(circomBin, ["--version"]).then(
   (r) => r.stdout.trim(),
   () => "none",
 );
-const ready = installed && circomVersion.includes(CIRCOM_VERSION);
+const ready = installed && new RegExp(`\\b${CIRCOM_VERSION.replaceAll(".", "\\.")}\\b`).test(circomVersion);
 const why = !installed
   ? "examples/node_modules missing: run npm --prefix examples install --ignore-scripts"
   : `needs circom ${CIRCOM_VERSION}, found ${circomVersion}`;
