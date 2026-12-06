@@ -60,15 +60,15 @@ describe("estimate_costs", () => {
     const client = await connect(config);
     const r = await call(client, "estimate_costs", { proof_system: "groth16", public_inputs: 3 });
     expect(r.isError).toBeFalsy();
-    expect(r.structuredContent).toMatchObject({ gas: { low: 199_000, high: 228_480 } });
+    expect(r.structuredContent).toMatchObject({ gas: { low: 204_300, high: 204_700 } });
     expect(text(r)).toMatch(/^groth16 verifier ≈/);
   });
 
-  test("plonk is an isError result with the reason", async () => {
+  test("plonk returns a measured estimate", async () => {
     const client = await connect(config);
     const r = await call(client, "estimate_costs", { proof_system: "plonk", public_inputs: 1 });
-    expect(r.isError).toBe(true);
-    expect(text(r)).toContain("PLONK verifier gas has not been measured yet");
+    expect(r.isError).toBeFalsy();
+    expect(r.structuredContent).toMatchObject({ confidence: "measured", gas: { low: 260_930, high: 265_130 } });
   });
 
   test("invalid input is rejected by schema validation", async () => {

@@ -45,8 +45,8 @@ describe("cost", () => {
   test("prints the estimate for a public signal count", async () => {
     const r = await cli(["cost", "--system", "groth16", "--public-inputs", "3"]);
     expect(r.code).toBe(0);
-    expect(r.stdout).toContain("groth16 verifier ≈ 199k–228k gas for 3 public signals");
-    expect(r.stdout).toContain("formula: 181k + 6k·n … 207k + 7.16k·n");
+    expect(r.stdout).toContain("groth16 verifier ≈ 204k–205k gas for 3 public signals");
+    expect(r.stdout).toContain("formula: 184.3k + 6.74k·n (±0.2k)");
     expect(r.stdout).toContain("- verifier gas depends on the proof system and the number of public signals");
     expect(r.stdout).toContain("Hashing the 3 public signals");
   });
@@ -54,13 +54,13 @@ describe("cost", () => {
   test("--json prints the estimate object", async () => {
     const r = await cli(["cost", "--system", "fflonk", "--public-inputs", "0", "--json"]);
     expect(r.code).toBe(0);
-    expect(JSON.parse(r.stdout)).toMatchObject({ proofSystem: "fflonk", gas: { low: 200_000, high: 200_000 } });
+    expect(JSON.parse(r.stdout)).toMatchObject({ proofSystem: "fflonk", gas: { low: 183_190, high: 183_790 } });
   });
 
-  test("plonk exits 1 with the reason", async () => {
+  test("plonk is measured like the other systems", async () => {
     const r = await cli(["cost", "--system", "plonk", "--public-inputs", "1"]);
-    expect(r.code).toBe(1);
-    expect(r.stderr).toContain("PLONK verifier gas has not been measured yet");
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(/^plonk verifier ≈ 261k–265k gas for 1 public signal \(measured, snarkjs 0\.7\.6\)$/m);
   });
 
   test.each([
@@ -198,7 +198,7 @@ describe.skipIf(!hasCircom)("breakdown", () => {
   test("cost <file.circom> counts the circuit's public signals", async () => {
     const r = await cli(["cost", MULTIPLIER, "--system", "groth16"]);
     expect(r.code).toBe(0);
-    expect(r.stdout).toMatch(/^groth16 verifier ≈ \S+ gas for \d+ public signals? \(unvalidated estimate\)$/m);
+    expect(r.stdout).toMatch(/^groth16 verifier ≈ \S+ gas for \d+ public signals? \(measured, snarkjs 0\.7\.6\)$/m);
   });
 
   test("--by template prints one row per template name", async () => {

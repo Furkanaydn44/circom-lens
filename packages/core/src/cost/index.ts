@@ -1,8 +1,9 @@
 /**
  * On-chain verifier gas estimates. Verifier gas depends on the proof system and
- * the number of public signals, not on the constraint count. The formulas come
- * from published benchmarks and are not yet validated against a deployed
- * verifier (planned: Foundry measurements); see docs/decisions.md.
+ * the number of public signals, not on the constraint count. The formulas are
+ * linear fits to snarkjs verifiers measured in Foundry (bench/gas/results.json,
+ * produced by bench/gas/measure.mjs); test/cost.test.ts checks that every
+ * measured proof falls inside the returned range. See docs/gas.md.
  */
 import { CircomLensError } from "../errors.js";
 
@@ -22,38 +23,50 @@ export interface GasEstimate {
   gas: { low: number; high: number };
   formula: string;
   assumptions: string[];
-  confidence: "unvalidated";
+  confidence: "measured";
+  /** What the formula was fitted to. */
+  measured: { snarkjs: string; publicSignals: { min: number; max: number } };
   tips: string[];
 }
 
+/** Fitted to bench/gas/results.json: least squares over every sample, then the largest miss as tolerance. */
 interface Formula {
-  text: string;
-  range(n: number): { low: number; high: number };
+  base: number;
+  perSignal: number;
+  tolerance: number;
 }
 
-const FORMULAS: Record<Exclude<ProofSystem, "plonk">, Formula> = {
-  groth16: {
-    text: "181k + 6k·n … 207k + 7.16k·n",
-    range: (n) => ({ low: 181_000 + 6_000 * n, high: 207_000 + 7_160 * n }),
-  },
-  fflonk: {
-    text: "200k + 0.9k·n",
-    range: (n) => ({ low: 200_000 + 900 * n, high: 200_000 + 900 * n }),
-  },
+const FORMULAS: Record<ProofSystem, Formula> = {
+  groth16: { base: 184_280, perSignal: 6_740, tolerance: 200 },
+  plonk: { base: 262_130, perSignal: 900, tolerance: 2_100 },
+  fflonk: { base: 183_490, perSignal: 840, tolerance: 300 },
 };
 
+const MEASURED = { snarkjs: "0.7.6", solc: "0.8.30", evm: "prague", publicSignals: { min: 1, max: 32 } };
+
 const ASSUMPTIONS = [
-  "snarkjs-generated Solidity verifier on BN254 (EIP-196/197 precompiles, EIP-1108 prices)",
+  `snarkjs ${MEASURED.snarkjs} Solidity verifier, solc ${MEASURED.solc}, EVM ${MEASURED.evm}; BN254 precompiles at EIP-1108 prices`,
+  "gas of an external call to verifyProof from a contract (call overhead included; transaction base cost and outer calldata excluded)",
   "verifier gas depends on the proof system and the number of public signals, not on the constraint count",
-  "formula from published benchmarks; not yet validated against a deployed verifier",
+  `measured for ${MEASURED.publicSignals.min}–${MEASURED.publicSignals.max} public signals; larger counts extrapolate the linear fit`,
+  "the range covers every measured proof, including a control circuit with 1000 extra constraints",
 ];
+
+function gasRange(f: Formula, n: number): { low: number; high: number } {
+  const center = f.base + f.perSignal * n;
+  return { low: center - f.tolerance, high: center + f.tolerance };
+}
+
+function formulaText(f: Formula): string {
+  return `${(f.base / 1000).toFixed(1)}k + ${(f.perSignal / 1000).toFixed(2)}k·n (±${(f.tolerance / 1000).toFixed(1)}k)`;
+}
 
 function kilo(gas: number): string {
   return `${Math.round(gas / 1000)}k`;
 }
 
 function range({ low, high }: { low: number; high: number }): string {
-  return low === high ? kilo(low) : `${kilo(low)}–${kilo(high)}`;
+  return kilo(low) === kilo(high) ? kilo(low) : `${kilo(low)}–${kilo(high)}`;
 }
 
 /** Estimate the gas of one on-chain proof verification. */
@@ -64,28 +77,26 @@ export function estimateVerifierGas(opts: {
 }): GasEstimate {
   const n = opts.publicSignals;
   if (!Number.isInteger(n) || n < 0) throw new RangeError(`publicSignals must be an integer >= 0, got ${n}`);
-  if (opts.proofSystem === "plonk") {
-    throw new UnsupportedEstimateError("PLONK verifier gas has not been measured yet; use groth16 or fflonk");
-  }
   const formula = FORMULAS[opts.proofSystem];
-  const gas = formula.range(n);
+  const gas = gasRange(formula, n);
   const tips =
     n > 1
       ? [
           `Hashing the ${n} public signals into one inside the circuit would cut verifier gas to about ` +
-            `${range(formula.range(1))}, at the cost of extra constraints for the hash.`,
+            `${range(gasRange(formula, 1))}, at the cost of extra constraints for the hash.`,
         ]
       : [];
   const signals = `${n} public signal${n === 1 ? "" : "s"}`;
   return {
-    summary: `${opts.proofSystem} verifier ≈ ${range(gas)} gas for ${signals} (unvalidated estimate)`,
+    summary: `${opts.proofSystem} verifier ≈ ${range(gas)} gas for ${signals} (measured, snarkjs ${MEASURED.snarkjs})`,
     proofSystem: opts.proofSystem,
     curve: "bn254",
     publicSignals: n,
     gas,
-    formula: formula.text,
+    formula: formulaText(formula),
     assumptions: [...ASSUMPTIONS],
-    confidence: "unvalidated",
+    confidence: "measured",
+    measured: { snarkjs: MEASURED.snarkjs, publicSignals: { ...MEASURED.publicSignals } },
     tips,
   };
 }
