@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.0] - YYYY-MM-DD
+
 ### Added
 
 - `.r1cs` and `.sym` readers, and attribution of every constraint to the component that created it.
