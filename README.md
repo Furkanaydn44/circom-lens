@@ -1,10 +1,12 @@
 # circom-lens
 
+[![CI](https://github.com/Furkanaydn44/circom-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/Furkanaydn44/circom-lens/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **See where a Circom circuit's constraints come from, per component and per template, for AI agents (MCP) and for you (CLI).**
 
 `circom-lens` compiles your circuit, attributes every R1CS constraint to the component that created it, and gives you a ranked breakdown, a diff between two versions, and an HTML flamegraph. Its MCP server gives Claude Code, Cursor or any MCP client the same deterministic numbers, so an agent can optimize a circuit and check its own work.
 
-**Status:** early and pre-release. It works on real circuits (Semaphore, zk-kit; see below), but is not on npm yet, and the gas formulas have not been checked against deployed verifiers.
+**Status:** early and pre-release. It works on real circuits (Semaphore, zk-kit; see below), but is not on npm yet.
 
 <!-- demo.gif: an agent optimizing a circuit, numbers dropping. Storyboard: docs/demo.md -->
 
@@ -32,7 +34,7 @@ Attribution is heuristic; deltas compare the same optimization level on both sid
 - **Breakdown:** constraints per component instance (`main.hasher.sbox[3]`) or per template (`Poseidon ×22`), with self and cumulative counts. Non-linear constraints are the headline number, because they drive proving cost.
 - **Diff:** compare two circuits, or a circuit with its version at a git ref, and see which components or templates changed.
 - **Flamegraph:** a self-contained HTML file (no scripts, no external requests) of the whole component tree.
-- **Verifier gas estimate:** a range for Groth16 or FFLONK, from the proof system and the number of public signals.
+- **Verifier gas estimate:** for Groth16, PLONK or FFLONK, from the proof system and the number of public signals, fitted to measured snarkjs verifiers ([how](docs/gas.md)).
 
 Every result is plain JSON plus a one-line summary, and every list is bounded, so it fits in an agent's context.
 
@@ -43,7 +45,7 @@ You need Node.js ≥ 22 and [circom](https://docs.circom.io/getting-started/inst
 `npx circom-lens` arrives with the first npm release. Until then, build from source:
 
 ```bash
-git clone <this repository> circom-lens && cd circom-lens && npm install && npm run build
+git clone https://github.com/Furkanaydn44/circom-lens.git && cd circom-lens && npm install && npm run build
 ```
 
 ```bash
@@ -66,6 +68,10 @@ circom-lens diff circuits/main.circom --ref HEAD -l node_modules
 
 ```bash
 circom-lens breakdown circuits/main.circom -l node_modules --html flame.html
+```
+
+```bash
+circom-lens cost --system groth16 --public-inputs 3
 ```
 
 `-l` adds an include directory, as with `circom -l`; repeat it for each one. Add `--json` for machine-readable output.
@@ -103,7 +109,7 @@ More than half of Semaphore is the S-box (`Sigma`) of its 22 Poseidon hashes; mo
 ## What it does not do
 
 - **Attribution is a heuristic.** An `.r1cs` file has no source locations, so each constraint is assigned to a component from the signals it touches ([how](docs/attribution.md)). It is most faithful at `--O0`, the default; `--O1`/`--O2` merge and remove constraints, which blurs it. Every result says `"attribution": "heuristic"` and names its optimization level.
-- **Gas numbers are estimates, not measurements yet.** Verifier gas depends on the proof system and the number of public signals, **not** on the constraint count. Constraints drive proving time and memory instead.
+- **Gas is a fitted measurement, not a quote.** It is the gas of a contract calling a snarkjs 0.7.6 verifier, measured at 1–32 public signals; the transaction's 21k base cost and calldata come on top ([details](docs/gas.md)). Verifier gas depends on the proof system and the number of public signals, **not** on the constraint count. Constraints drive proving time and memory instead.
 - **No proving, trusted setup or verification.** Use snarkjs for that.
 - **No soundness checks.** A lower constraint count can mean a missing constraint. Review every optimization for soundness.
 - **No Noir.** Use the official `noir-profiler`.

@@ -114,7 +114,7 @@ Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from 
   - Groth16: `181k + 6k·n` to `207k + 7.16k·n`. The two published sources disagree, so the result is a range.
   - FFLONK: `200k + 0.9k·n`, a single value.
 - **PLONK is rejected** with `UnsupportedEstimateError` until we have measured it. A guessed number would be worse than none.
-- **Every estimate is `confidence: "unvalidated"`** until the snarkjs verifiers are deployed and measured in Foundry (week 3). The assumptions spell out that gas does not depend on constraint count.
+- **Every estimate is `confidence: "unvalidated"`** until the snarkjs verifiers are deployed and measured in Foundry (week 3). The assumptions spell out that gas does not depend on constraint count. *(Superseded on 2026-12-06: the formulas are now measured; see below.)*
 - **The tip about hashing public signals** appears only when n > 1. It states the n = 1 estimate and says that the hash costs extra constraints.
 - **`cost <file.circom>`** compiles the circuit and reads the public signal count from the `.r1cs` header. It does not run the full analysis, because names and attribution are not needed.
 - **The CLI is split into command modules** (`commands/*.ts`), each with its own usage text and option set. `run.ts` dispatches on the first argument and maps errors to exit codes.
@@ -182,3 +182,14 @@ Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from 
 - **`variants`** on each row says how many instantiations were merged. `templateId` is the smallest merged id. Unresolved ids stay separate rows (`template#<id>`), because their labels differ.
 - Breakdown and diff now group the same way (diff already matched templates by name).
 - The summary's "heaviest" skips main's template by name, since a merged row's id need not be main's.
+
+## 2026-12-06: Measured verifier gas, bundled packages, CI
+
+- **Gas is measured, not quoted from blog posts.** `bench/gas/measure.mjs` compiles a one-constraint circuit with n public signals (n = 1…32), runs snarkjs 0.7.6 setups for Groth16, PLONK and FFLONK, exports each Solidity verifier and calls it from a `forge test` contract. The metric is the gas of that external call: the call overhead is included; the transaction base cost and outer calldata are not.
+- **Local powers of tau** (power 14, fixed entropy). No download, and fine for gas. It must never be used for real proofs.
+- **Five proofs per point.** The PLONK verifier inverts field elements with a Euclidean loop, so its gas varies with the proof by up to about 3.6k. Groth16 and FFLONK do not vary.
+- **A size control** (n = 1 plus 1000 constraints) shows how much circuit size matters: nothing for Groth16, about +0.3k for FFLONK, within the noise for PLONK. The ranges cover it, and the copy still says gas does not depend on the constraint count, because the effect is that small.
+- **Fit and tolerance:** a least-squares line over all samples, constants rounded to 10 gas; the ± is the largest miss (size control included), rounded up to 100 gas. The constants are copied by hand into `cost/index.ts`, and `cost.test.ts` fails if any committed measurement falls outside the returned range. CI does not need Foundry.
+- **PLONK is supported**, since it is now measured. `UnsupportedEstimateError` stays exported for future systems.
+- **Core is bundled into `circom-lens` and `circom-lens-mcp`** with tsup and marked private. Only two packages are published, and no npm org is needed. `scripts/pack-smoke.sh` installs both tarballs into a clean project and runs them, which catches a bundle that only works inside the monorepo.
+- **CI** runs typecheck, tests and the pack smoke on Node 22 and 24, with the official circom 2.2.3 binary pinned by sha256. `CIRCOM_LENS_REQUIRE_GOLDEN=1` turns a skipped golden test into a failure, so a broken CI setup cannot pass by testing nothing.

@@ -13,3 +13,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - `breakdown --html`: a self-contained HTML flamegraph.
 - `circom-lens-mcp`: an MCP server (stdio) with `compile_circuit`, `constraint_breakdown`, `diff_circuits` and `estimate_costs`, the `optimize-circuit` and `review-circuit-cost` prompts, file access confined to a root directory, and a circom timeout.
 - Examples and golden tests on Semaphore, zk-kit and a Tornado-style mixer.
+- PLONK verifier gas estimates.
+- `bench/gas`: measures snarkjs verifier gas in Foundry; results in `bench/gas/results.json`.
+
+### Changed
+
+- Verifier gas formulas are now fitted to measured snarkjs 0.7.6 verifiers (`confidence: "measured"`) instead of published benchmarks.

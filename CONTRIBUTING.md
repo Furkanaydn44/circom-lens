@@ -24,6 +24,10 @@ npm test && npm run typecheck
 
 `npm test` builds first, because the MCP stdio test runs the built server. Tests that need circom or git skip when they are missing.
 
+## Gas benchmark
+
+The gas formulas come from measurements of snarkjs verifiers in Foundry. If you change snarkjs versions or want to re-check them, see [bench/gas/README.md](bench/gas/README.md). You don't need Foundry for the normal test suite.
+
 ## Layout
 
 - `packages/core`: all the logic (r1cs/sym parsers, attribution, breakdown, diff, gas estimate, flamegraph). No CLI or MCP dependencies.

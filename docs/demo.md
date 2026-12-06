@@ -15,7 +15,7 @@ mkdir -p ~/mixer-demo && cp examples/mixer/common.circom examples/mixer/withdraw
 ```
 
 ```bash
-claude mcp add circom-lens -- node /path/to/circom-lens/packages/mcp/dist/main.js
+claude mcp add circom-lens -e CIRCOM_LENS_ROOT="$PWD" -- node /path/to/circom-lens/packages/mcp/dist/main.js
 ```
 
 Terminal: 100×30, font size 16, a dark theme. Hide the shell prompt's path if it is long.

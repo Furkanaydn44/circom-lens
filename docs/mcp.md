@@ -61,7 +61,7 @@ Paths are relative to the root. Results carry a one-line summary and the same da
 | `compile_circuit` | `path`, `optimization?` (`O0` default, `O1`, `O2`), `include_dirs?` | Totals: constraints, linear, non-linear, wires, public/private signals. On a compile error it returns `success: false` with circom's errors at `file:line`. |
 | `constraint_breakdown` | the same, plus `top_n?` (15), `max_depth?` (3, instance rows only), `group_by?` (`instance` \| `template`), `sort_by?` (`cumulative` \| `self`, template rows only) | Components or templates ranked by non-linear constraints, with self and cumulative counts and percentages. Template rows merge parameter variants (`variants`); `sort_by: "self"` ranks templates by the constraints they generate themselves, so wrappers such as `Poseidon` do not crowd out the template doing the work. |
 | `diff_circuits` | `after_path`, plus exactly one of `before_path` or `git_ref`; the same options | Total deltas, plus the components or templates that were added, removed or changed, ranked by non-linear delta. With `git_ref`, `after_path` is compared with its committed version at that ref. |
-| `estimate_costs` | `proof_system` (`groth16` \| `fflonk`; `plonk` returns an error until it is measured), `public_inputs`, `curve?` (`bn254` only) | A verifier gas range, with its formula and assumptions. |
+| `estimate_costs` | `proof_system` (`groth16` \| `plonk` \| `fflonk`), `public_inputs`, `curve?` (`bn254` only) | A verifier gas range fitted to measured snarkjs verifiers, with its formula and assumptions ([gas.md](gas.md)). |
 
 ## Prompts
 
@@ -73,6 +73,6 @@ Paths are relative to the root. Results carry a one-line summary and the same da
 ## What it does not do
 
 - **Attribution is heuristic.** An `.r1cs` file has no source locations, so constraints are assigned to components from the wires they touch (see [attribution.md](attribution.md)). It is most faithful at `O0`, the default. At `O1`/`O2` circom merges and removes constraints, which blurs it. Every result says `"attribution": "heuristic"` and names its optimization level.
-- **Gas numbers are unvalidated estimates.** They come from published formulas, not from deployed verifiers. Verifier gas depends on the proof system and the number of public signals, **not** on the constraint count. PLONK is not supported until it is measured.
+- **Gas is a fitted measurement, not a quote.** It is the gas of a contract calling a snarkjs 0.7.6 verifier, measured at 1–32 public signals; the transaction's 21k base cost and calldata come on top (see [gas.md](gas.md)). Verifier gas depends on the proof system and the number of public signals, **not** on the constraint count.
 - **No proving, setup or verification.** It does not wrap snarkjs. Other MCP servers do that.
 - **No soundness checks.** A lower constraint count can mean a missing constraint. Review optimizations for soundness yourself.
