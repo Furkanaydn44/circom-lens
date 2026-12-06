@@ -46,6 +46,14 @@ export async function guardCircuit(
   const dirs: string[] = [];
   for (const d of includeDirs) dirs.push(await resolveInRoot(config.root, d, "include dir"));
   const scan = await scanSource(source, dirs);
+  // Fail closed: an include the scanner cannot resolve might still be resolved by circom, somewhere else.
+  const [missing] = scan.unresolvedIncludes;
+  if (missing !== undefined) {
+    throw new PathError(
+      `circuit ${path} includes "${missing.include}" (from ${missing.from}), which was not found inside the ` +
+        `allowed root ${config.root}; add its directory to include_dirs, or set CIRCOM_LENS_ROOT to widen the root`,
+    );
+  }
   for (const file of scan.files) {
     if (!isInside(config.root, file)) {
       throw new PathError(`circuit ${path} includes ${file}, which is outside the allowed root ${config.root}; ${WIDEN}`);

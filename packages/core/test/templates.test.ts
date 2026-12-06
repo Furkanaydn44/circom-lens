@@ -29,6 +29,7 @@ function scan(mainTemplate: string, templates: Record<string, Record<string, str
     templates: new Map(Object.entries(templates).map(([t, vars]) => [t, new Map(Object.entries(vars))])),
     issues,
     files: [],
+    unresolvedIncludes: [],
   };
 }
 

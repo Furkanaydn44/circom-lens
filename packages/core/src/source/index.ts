@@ -5,7 +5,7 @@
  * docs/decisions.md. Problems with includes are reported, never thrown.
  */
 import { readFile, realpath, stat } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { dirname, isAbsolute, resolve, sep } from "node:path";
 
 import { SourceFileError } from "../errors.js";
 
@@ -18,10 +18,13 @@ export interface SourceScan {
   issues: string[];
   /** Real paths of every file scanned, entry file first. */
   files: string[];
+  /** Includes that were not found or could not be read; circom may still resolve them differently. */
+  unresolvedIncludes: { include: string; from: string }[];
 }
 
 const IDENT = "[A-Za-z_$][\\w$]*";
-const INCLUDE_RE = /\binclude\s+"([^"]+)"\s*;/g;
+// circom accepts `include"x";` with no space, so `\s*`, and the `;` is not required to match.
+const INCLUDE_RE = /\binclude\s*"([^"]*)"/g;
 const TEMPLATE_RE = new RegExp(`\\btemplate\\s+(?:(?:parallel|custom)\\s+)*(${IDENT})\\s*\\(`, "g");
 const MAIN_RE = new RegExp(`\\bcomponent\\s+main\\b[^=;]*=\\s*(?:parallel\\s+)?(${IDENT})\\s*\\(`);
 // `name` (not a field like `m.a`), optional `[...]` groups, then a lone `=`. The identifier must sit
@@ -95,6 +98,7 @@ export async function scanSource(source: string, includeDirs: readonly string[] 
   }
 
   const issues: string[] = [];
+  const unresolvedIncludes: { include: string; from: string }[] = [];
   const raw = new Map<string, Map<string, string[]>>();
   const visited = new Set<string>(); // insertion order = visit order
   let mainTemplate: string | null = null;
@@ -121,7 +125,11 @@ export async function scanSource(source: string, includeDirs: readonly string[] 
 
     for (const inc of code.matchAll(INCLUDE_RE)) {
       const target = inc[1]!;
-      const candidates = [resolve(dirname(file), target), ...includeDirs.map((d) => resolve(d, target))];
+      // Join without normalizing: `link/../x` must follow the symlink first and then `..`, as the
+      // filesystem and circom do. A textual resolve() would drop `link/..` and check another file.
+      const join = (dir: string) => (isAbsolute(target) ? target : `${dir}${sep}${target}`);
+      const candidates = [join(dirname(file)), ...includeDirs.map(join)];
+      const unresolved = () => unresolvedIncludes.push({ include: target, from: file });
       let found: string | undefined;
       try {
         for (const c of candidates) {
@@ -132,10 +140,12 @@ export async function scanSource(source: string, includeDirs: readonly string[] 
         }
       } catch (err) {
         issues.push(`include "${target}" from ${file} could not be read: ${errorMessage(err)}`);
+        unresolved();
         continue;
       }
       if (found === undefined) {
         issues.push(`include "${target}" from ${file} not found`);
+        unresolved();
         continue;
       }
       let real: string;
@@ -146,6 +156,7 @@ export async function scanSource(source: string, includeDirs: readonly string[] 
         incText = await readFile(real, "utf8");
       } catch (err) {
         issues.push(`include "${target}" from ${file} could not be read: ${errorMessage(err)}`);
+        unresolved();
         continue;
       }
       await scanText(real, incText, false);
@@ -163,5 +174,5 @@ export async function scanSource(source: string, includeDirs: readonly string[] 
     }
     templates.set(name, kept);
   }
-  return { mainTemplate, templates, issues, files: [...visited] };
+  return { mainTemplate, templates, issues, files: [...visited], unresolvedIncludes };
 }

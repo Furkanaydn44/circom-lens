@@ -151,6 +151,8 @@ Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from 
   - Every path argument and include dir is resolved against the root and checked *after* `realpath`. This catches `..`, absolute paths and symlinks that leave the root.
   - Before circom runs, the source scanner lists every file the circuit includes, and each must be inside the root. A prompt-injected agent therefore cannot point circom at a file outside the root and read it back through compiler errors.
   - Limit: the check relies on the scanner resolving includes the way circom does (the file's directory, then `-l` dirs).
+  - So the scanner mirrors circom where it matters: `include"x"` with no space matches, and paths are joined without textual normalization, so `link/../x` follows the symlink before `..`, as the filesystem and circom do.
+  - It **fails closed:** an include the scanner cannot resolve is an error before circom runs. Otherwise circom might resolve it differently and read a file outside the root, then echo it back in a parse error.
 - **Error mapping:**
   - A `CircomLensError` becomes an `isError` result with its message and at most 10 circom diagnostics.
   - Anything else is a bug. Its stack goes to stderr, because stdout carries the MCP protocol, and the agent gets `internal error in circom-lens (please report): <message>`.

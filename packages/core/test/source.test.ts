@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -155,6 +155,30 @@ describe("scanSource", () => {
     expect(scan.mainTemplate).toBe("P");
     expect(scan.templates.get("P")!.get("q")).toEqual(["Q"]);
     expect(scan.issues).toEqual([]);
+  });
+
+  test("finds an include with no space before the quote, like circom does", async () => {
+    const root = await tree({ "main.circom": 'include"b.circom";\ncomponent main = B();', "b.circom": "template B() { signal input a; }" });
+    const scan = await scanSource(join(root, "main.circom"));
+    expect(scan.templates.has("B")).toBe(true);
+    expect(scan.unresolvedIncludes).toEqual([]);
+  });
+
+  test("resolves '..' after symlinks, as the filesystem (and circom) does", async () => {
+    // link -> a/b, so link/../c.circom is a/c.circom on disk, while a textual resolve gives ./c.circom.
+    const root = await tree({ "a/b/x": "", "a/c.circom": "template Disk() { signal input a; }", "c.circom": "template Text() { signal input a; }" });
+    await symlink(join(root, "a", "b"), join(root, "link"));
+    await writeFile(join(root, "main.circom"), 'include "link/../c.circom";\ncomponent main = Disk();');
+    const scan = await scanSource(join(root, "main.circom"));
+    expect(scan.templates.has("Disk")).toBe(true);
+    expect(scan.templates.has("Text")).toBe(false);
+    expect(scan.files).toContain(join(await realpath(root), "a", "c.circom"));
+  });
+
+  test("lists includes it could not resolve", async () => {
+    const root = await tree({ "main.circom": 'include "nope.circom";\ntemplate M() { signal input a; }\ncomponent main = M();' });
+    const scan = await scanSource(join(root, "main.circom"));
+    expect(scan.unresolvedIncludes).toEqual([{ include: "nope.circom", from: join(await realpath(root), "main.circom") }]);
   });
 
   test("an unreadable entry file is a SourceFileError", async () => {

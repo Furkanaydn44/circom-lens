@@ -74,6 +74,29 @@ describe("guardCircuit", () => {
     );
   });
 
+  test("rejects an include written without a space (circom accepts it)", async () => {
+    const { root, outside } = await layout();
+    await writeFile(join(root, "evil.circom"), `include"${join(outside, "outside.circom")}";\ncomponent main = O();\n`);
+    await expect(guardCircuit(config(root), "evil.circom", [])).rejects.toThrow(/outside the allowed root/);
+  });
+
+  test("rejects '..' through a symlink that leaves the root on disk", async () => {
+    const { root } = await layout();
+    await mkdir(join(root, "a", "b"), { recursive: true });
+    await symlink(join(root, "a", "b"), join(root, "link"));
+    // On disk: root/a/b/../../../outside = <base>/outside. Textually: <base>/outside too far up, nonexistent.
+    await writeFile(join(root, "evil.circom"), 'include "link/../../../outside/outside.circom";\ncomponent main = O();\n');
+    await expect(guardCircuit(config(root), "evil.circom", [])).rejects.toThrow(/outside the allowed root/);
+  });
+
+  test("fails closed on an include it cannot resolve", async () => {
+    const { root } = await layout();
+    await writeFile(join(root, "m.circom"), 'include "missing.circom";\ncomponent main = M();\n');
+    await expect(guardCircuit(config(root), "m.circom", [])).rejects.toThrow(
+      /circuit m\.circom includes "missing\.circom" .*which was not found/,
+    );
+  });
+
   test("rejects an include dir outside the root", async () => {
     const { root, outside } = await layout();
     await expect(guardCircuit(config(root), "inside.circom", [outside])).rejects.toThrow(
