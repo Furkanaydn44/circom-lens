@@ -1,0 +1,12 @@
+{
+  "name": "circom-lens-examples",
+  "private": true,
+  "description": "Pinned third-party circuits for circom-lens examples and golden tests. Install with: npm --prefix examples install --ignore-scripts",
+  "license": "MIT",
+  "dependencies": {
+    "@semaphore-protocol/circuits": "4.14.5",
+    "@zk-kit/binary-merkle-root.circom": "2.0.0",
+    "@zk-kit/circuits": "1.0.0-beta",
+    "circomlib": "2.0.5"
+  }
+}
