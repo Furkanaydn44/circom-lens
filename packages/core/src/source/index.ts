@@ -103,7 +103,9 @@ export async function scanSource(source: string, includeDirs: readonly string[] 
   const visited = new Set<string>(); // insertion order = visit order
   let mainTemplate: string | null = null;
 
-  const scanText = async (file: string, text: string, isEntry: boolean): Promise<void> => {
+  // `dir` is where this file's includes are looked up. circom uses the directory of the main file *as
+  // given* (not of its symlink target), and the real directory of every included file.
+  const scanText = async (file: string, dir: string, text: string, isEntry: boolean): Promise<void> => {
     visited.add(file);
     const code = stripComments(text);
     if (isEntry) mainTemplate = MAIN_RE.exec(code)?.[1] ?? null;
@@ -128,7 +130,7 @@ export async function scanSource(source: string, includeDirs: readonly string[] 
       // Join without normalizing: `link/../x` must follow the symlink first and then `..`, as the
       // filesystem and circom do. A textual resolve() would drop `link/..` and check another file.
       const join = (dir: string) => (isAbsolute(target) ? target : `${dir}${sep}${target}`);
-      const candidates = [join(dirname(file)), ...includeDirs.map(join)];
+      const candidates = [join(dir), ...includeDirs.map(join)];
       const unresolved = () => unresolvedIncludes.push({ include: target, from: file });
       let found: string | undefined;
       try {
@@ -159,10 +161,10 @@ export async function scanSource(source: string, includeDirs: readonly string[] 
         unresolved();
         continue;
       }
-      await scanText(real, incText, false);
+      await scanText(real, dirname(real), incText, false);
     }
   };
-  await scanText(entryReal, entryText, true);
+  await scanText(entryReal, dirname(entry), entryText, true);
 
   // Keep only assignments whose right-hand side is a known template; this drops function calls.
   const templates = new Map<string, Map<string, string[]>>();

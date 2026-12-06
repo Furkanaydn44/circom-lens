@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -249,6 +249,33 @@ describe.skipIf(!hasCircom)("diff_circuits", () => {
       expect(text(r)).toMatch(/outside the allowed root/);
       expect(text(r)).not.toContain("SECRET_TOKEN");
       expect(text(r)).not.toContain("circom-lens-ref-");
+    });
+  });
+
+  test.skipIf(!hasGit)("a committed symlink cannot steer the git_ref side's includes outside the root", async () => {
+    await withTempRoot(async (base) => {
+      const root = join(base, "repo");
+      const outside = join(base, "outside");
+      await mkdir(join(root, "sub"), { recursive: true });
+      await mkdir(outside);
+      await writeFile(join(outside, "secret.circom"), "SECRET_TOKEN_abc123\n");
+      const git = (...args: string[]) =>
+        promisify(execFile)("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args]);
+      await git("init", "-q");
+      // c.circom -> sub/real.circom, which includes "x.circom": circom looks next to c.circom (x.circom ->
+      // outside), a scanner following the symlink would look at the harmless decoy sub/x.circom.
+      await writeFile(join(root, "sub", "real.circom"), `include "x.circom";\n${ONE}`);
+      await writeFile(join(root, "sub", "x.circom"), "template D() { signal input a; }\n");
+      await symlink(join("sub", "real.circom"), join(root, "c.circom"));
+      await symlink(join(outside, "secret.circom"), join(root, "x.circom"));
+      await git("add", "-A");
+      await git("commit", "-q", "-m", "evil");
+      await rm(join(root, "c.circom"));
+      await rm(join(root, "x.circom"));
+      await writeFile(join(root, "c.circom"), ONE);
+      const client = await connect({ root, timeoutMs: 120_000, env: process.env });
+      const r = await call(client, "diff_circuits", { after_path: "c.circom", git_ref: "HEAD" });
+      expect(text(r)).not.toContain("SECRET_TOKEN");
     });
   });
 

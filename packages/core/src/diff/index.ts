@@ -4,7 +4,7 @@ import { resolve, sep } from "node:path";
 
 import { analyzeCircuit, type Analysis, type CircuitTotals } from "../breakdown/index.js";
 import type { Optimization } from "../circom/index.js";
-import { CircomLensError, CompileError } from "../errors.js";
+import { CircomLensError, CompileError, GitRefError } from "../errors.js";
 import { materializeAtRef, type Materialized } from "../git/index.js";
 import { groupTemplates, parseAnonymous, templateLabel } from "../templates/index.js";
 import type { ComponentNode } from "../tree/index.js";
@@ -275,8 +275,13 @@ export async function compareCircuits(opts: CompareOptions): Promise<DiffResult>
       [old.tree, realTree].reduce((t, dir) => t.split(`${dir}${sep}`).join(`${opts.gitRef}:`), text);
     let before: Analysis;
     try {
-      if (opts.checkBefore !== undefined) await opts.checkBefore(old);
-      before = await analyzeCircuit({ ...base, source: old.source, includeDirs: old.includeDirs });
+      // Compile the real path: for a committed symlink, circom would look up includes next to the link,
+      // so checking and compiling one and the same path keeps the two in step.
+      const source = await realpath(old.source).catch((err: unknown) => {
+        throw new GitRefError(`${old.label} cannot be resolved (a dangling symlink?): ${(err as Error).message}`);
+      });
+      if (opts.checkBefore !== undefined) await opts.checkBefore({ ...old, source });
+      before = await analyzeCircuit({ ...base, source, includeDirs: old.includeDirs });
     } catch (err) {
       if (err instanceof CompileError) {
         const diagnostics = err.diagnostics.map((d) => ({ ...d, file: d.file === null ? null : unmap(d.file) }));

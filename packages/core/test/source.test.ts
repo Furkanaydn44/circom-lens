@@ -175,6 +175,20 @@ describe("scanSource", () => {
     expect(scan.files).toContain(join(await realpath(root), "a", "c.circom"));
   });
 
+  test("resolves the entry file's includes next to the path as given, not its symlink target (as circom does)", async () => {
+    const root = await tree({
+      "sub/real.circom": 'include "x.circom";\ncomponent main = Given();',
+      "sub/x.circom": "template Target() { signal input a; }",
+      "x.circom": "template Given() { signal input a; }",
+    });
+    await symlink(join(root, "sub", "real.circom"), join(root, "c.circom"));
+    const scan = await scanSource(join(root, "c.circom"));
+    expect(scan.templates.has("Given")).toBe(true);
+    expect(scan.templates.has("Target")).toBe(false);
+    // The entry is still listed by its real path, so a root check sees where it really is.
+    expect(scan.files[0]).toBe(join(await realpath(root), "sub", "real.circom"));
+  });
+
   test("lists includes it could not resolve", async () => {
     const root = await tree({ "main.circom": 'include "nope.circom";\ntemplate M() { signal input a; }\ncomponent main = M();' });
     const scan = await scanSource(join(root, "main.circom"));
