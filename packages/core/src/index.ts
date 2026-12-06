@@ -64,3 +64,4 @@ export {
   type DiffRow,
   type DiffSide,
 } from "./diff/index.js";
+export { renderFlamegraph, type FlamegraphOptions } from "./flame/index.js";

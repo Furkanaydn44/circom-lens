@@ -163,3 +163,11 @@ Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from 
   - The include dirs are the ones already checked for the "after" side, remapped into the old tree when they are inside the repository.
   - Refs starting with `-` are rejected before git runs, so a ref cannot become a git option.
 - **`compareCircuits` takes `timeoutMs`**, so a diff respects `CIRCOM_LENS_TIMEOUT_MS` like the other tools. Each of the two compiles gets the full limit.
+
+## 2026-12-06: HTML flamegraph export
+
+- **It is an icicle chart.** `main` spans the full width on top, and each component depth is one row below. Children sit left to right, largest first. A top-down layout reads like the component path (`main.hasher.sbox[0]`).
+- **Widths use non-linear constraints by default,** matching the breakdown's headline metric. A circuit with no non-linear constraints falls back to total constraints. The header names the metric used.
+- **It has no JavaScript and no external URLs.** The page is inline CSS plus an inline SVG, and hovering a bar shows its counts through a native SVG `<title>`. It opens offline and is safe to attach to a PR or an issue. Names come from the circuit source and are HTML-escaped.
+- **Its size is capped.** Bars narrower than 0.5 px are not drawn, nor are their descendants. At most `maxRects` bars (default 10 000) are drawn, breadth-first, so the cap drops the deepest detail first. The footer says how many components were left out.
+- **Colors** are a stable hue per template name, so all instances of one template share a color. Components without a template are grey.
