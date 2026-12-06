@@ -40,6 +40,9 @@ jobs:
 
       - run: circom --version
 
+      # The r1cs parser is cross-checked against snarkjs (skipped without it).
+      - run: npm install -g snarkjs@0.7.6
+
       - run: npm ci
 
       - name: Install example circuits (golden tests)
