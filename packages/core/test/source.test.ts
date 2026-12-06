@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -118,6 +118,21 @@ describe("scanSource", () => {
     expect([...scan.templates.keys()].sort()).toEqual(["A", "B", "M"]);
     expect(scan.templates.get("A")!.get("b")).toEqual(["B"]);
     expect(scan.issues).toEqual([]);
+  });
+
+  test("lists every scanned file, entry first", async () => {
+    const root = await tree({
+      "src/main.circom": `include "lib/a.circom";\ntemplate M() { component a = A(); }\ncomponent main = M();`,
+      "src/lib/a.circom": `include "circomlib/circuits/b.circom";\ntemplate A() { component b = B(); }`,
+      "node_modules/circomlib/circuits/b.circom": `template B() { signal input x; }`,
+    });
+    const scan = await scanSource(join(root, "src", "main.circom"), [join(root, "node_modules")]);
+    const real = await realpath(root);
+    expect(scan.files).toEqual([
+      join(real, "src", "main.circom"),
+      join(real, "src", "lib", "a.circom"),
+      join(real, "node_modules", "circomlib", "circuits", "b.circom"),
+    ]);
   });
 
   test("reports a missing include as an issue and keeps scanning", async () => {

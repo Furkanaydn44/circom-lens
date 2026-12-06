@@ -5,7 +5,9 @@ import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
 
 import {
+  CircomNotFoundError,
   analyzeCircuit,
+  compileReport,
   constraintBreakdown,
   type Analysis,
   type CircuitTotals,
@@ -171,5 +173,31 @@ describe.skipIf(!hasCircom)("analyzeCircuit", () => {
     const result = constraintBreakdown(await analyzeCircuit({ source, optimization: "O1" }));
     expect(result.totals.constraints).toBe(0);
     expect(result.rows.every((r) => r.percent === 0)).toBe(true);
+  });
+});
+
+describe.skipIf(!hasCircom)("compileReport", () => {
+  const FIX = join(import.meta.dirname, "fixtures");
+
+  test("reports totals for a circuit that compiles", async () => {
+    const r = await compileReport({ source: join(FIX, "circom", "nested.circom") });
+    expect(r).toMatchObject({ success: true, optimization: "O0", circomVersion: "2.2.3", errors: [], warnings: [] });
+    expect(r.totals?.constraints).toBe(4);
+    expect(r.summary).toBe(
+      "compiled at O0: 1 non-linear constraints (4 total), 8 wires, 1 public inputs, 1 public outputs, 1 private inputs; 0 warnings",
+    );
+  });
+
+  test("reports circom's errors for a circuit that does not compile", async () => {
+    const r = await compileReport({ source: join(FIX, "compile", "broken.circom") });
+    expect(r).toMatchObject({ success: false, totals: null, circomVersion: null });
+    expect(r.errors[0]).toMatchObject({ code: "P1012", line: 6, column: 5 });
+    expect(r.summary).toMatch(/^circom failed to compile .*broken\.circom: illegal expression/);
+  });
+
+  test("throws when circom is missing", async () => {
+    await expect(
+      compileReport({ source: join(FIX, "circom", "nested.circom"), env: { CIRCOM_PATH: "/nonexistent/circom" } }),
+    ).rejects.toThrow(CircomNotFoundError);
   });
 });

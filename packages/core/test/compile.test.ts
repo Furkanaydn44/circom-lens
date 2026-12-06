@@ -6,6 +6,8 @@ import { promisify } from "node:util";
 
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
+import { writeSlowCircom } from "./helpers/slow-circom.js";
+
 import {
   CircomLensError,
   CircomNotFoundError,
@@ -23,6 +25,29 @@ const hasCircom = await promisify(execFile)("circom", ["--version"]).then(
   () => true,
   () => false,
 );
+
+describe("compile timeout", () => {
+  test("stops circom after timeoutMs", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "circom-lens-slow-"));
+    try {
+      const fake = await writeSlowCircom(dir);
+      const started = Date.now();
+      const err = await compileCircuit({ source: NESTED, env: { CIRCOM_PATH: fake }, timeoutMs: 300 }).then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(CompileError);
+      expect((err as Error).message).toMatch(/did not finish within 300 ms/);
+      expect(Date.now() - started).toBeLessThan(3000);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects a non-positive timeoutMs", async () => {
+    await expect(compileCircuit({ source: NESTED, timeoutMs: 0 })).rejects.toThrow(RangeError);
+  });
+});
 
 describe.skipIf(!hasCircom)("compileCircuit", () => {
   test("compiles to r1cs and sym at the requested optimization level", async () => {

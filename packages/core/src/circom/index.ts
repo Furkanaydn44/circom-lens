@@ -24,6 +24,8 @@ export interface CompileOptions {
   optimization?: Optimization;
   /** Passed to circom as -l, for includes such as circomlib. */
   includeDirs?: readonly string[];
+  /** Kill circom (and fail with CompileError) after this many ms; no limit when undefined. */
+  timeoutMs?: number;
   /** Where CIRCOM_PATH is read from; defaults to process.env. */
   env?: Readonly<Record<string, string | undefined>>;
 }
@@ -46,11 +48,15 @@ interface RunResult {
 }
 
 /** Run a binary; resolves with its exit code, rejects only when it cannot be started. */
-function run(bin: string, args: readonly string[]): Promise<RunResult> {
+function run(bin: string, args: readonly string[], timeoutMs: number | undefined): Promise<RunResult> {
+  const options = { maxBuffer: MAX_OUTPUT, encoding: "utf8", killSignal: "SIGKILL", timeout: timeoutMs ?? 0 } as const;
   return new Promise((resolvePromise, reject) => {
-    execFile(bin, args, { maxBuffer: MAX_OUTPUT, encoding: "utf8" }, (err, stdout, stderr) => {
+    execFile(bin, args, options, (err, stdout, stderr) => {
       const output = `${stdout}\n${stderr}`;
       if (err === null) return resolvePromise({ exitCode: 0, output });
+      if (timeoutMs !== undefined && err.killed) {
+        return reject(new CompileError(`circom did not finish within ${timeoutMs} ms and was stopped`, []));
+      }
       if (typeof err.code === "number") return resolvePromise({ exitCode: err.code, output });
       if (err.code === "ENOENT" || err.code === "EACCES") {
         return reject(
@@ -70,8 +76,8 @@ function run(bin: string, args: readonly string[]): Promise<RunResult> {
   });
 }
 
-async function circomVersion(bin: string): Promise<string> {
-  const { output } = await run(bin, ["--version"]);
+async function circomVersion(bin: string, timeoutMs: number | undefined): Promise<string> {
+  const { output } = await run(bin, ["--version"], timeoutMs);
   const match = /circom compiler (\d+)\.(\d+)\.(\d+)/.exec(output);
   if (!match) throw new CircomVersionError(`could not read the circom version from "${bin} --version"`);
   const version = [Number(match[1]), Number(match[2]), Number(match[3])];
@@ -120,16 +126,20 @@ export async function compileCircuit(opts: CompileOptions): Promise<CompileOutpu
   const bin = env["CIRCOM_PATH"] || "circom";
   const optimization = opts.optimization ?? "O0";
   const source = resolve(opts.source);
+  const { timeoutMs } = opts;
+  if (timeoutMs !== undefined && (!Number.isInteger(timeoutMs) || timeoutMs < 1)) {
+    throw new RangeError(`timeoutMs must be a positive integer, got ${timeoutMs}`);
+  }
 
   const info = await stat(source).catch(() => undefined);
   if (info === undefined || !info.isFile()) throw new SourceFileError(`no such circuit file: ${source}`);
 
-  const version = await circomVersion(bin);
+  const version = await circomVersion(bin, timeoutMs);
   const outDir = await makeOutDir();
   try {
     const args = [source, "--r1cs", "--sym", `--${optimization}`, "-o", outDir];
     for (const dir of opts.includeDirs ?? []) args.push("-l", resolve(dir));
-    const { exitCode, output } = await run(bin, args);
+    const { exitCode, output } = await run(bin, args, timeoutMs);
     const diagnostics = parseCircomDiagnostics(output);
 
     if (exitCode !== 0) {

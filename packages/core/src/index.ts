@@ -29,7 +29,10 @@ export { scanSource, type SourceScan } from "./source/index.js";
 export { parseCircomDiagnostics, type Diagnostic } from "./circom/diagnostics.js";
 export {
   analyzeCircuit,
+  compileReport,
   constraintBreakdown,
+  totalsOf,
+  type CompileReport,
   type Analysis,
   type BreakdownOptions,
   type BreakdownResult,

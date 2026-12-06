@@ -3,8 +3,9 @@ import { resolve } from "node:path";
 
 import { attributeConstraints, buildComponentIndex } from "../attribute/index.js";
 import type { Diagnostic } from "../circom/diagnostics.js";
+import { CompileError } from "../errors.js";
 import { compileCircuit, type CompileOptions, type Optimization } from "../circom/index.js";
-import { parseR1cs } from "../r1cs/index.js";
+import { parseR1cs, type R1cs } from "../r1cs/index.js";
 import { scanSource } from "../source/index.js";
 import { checkSymMatchesR1cs, parseSym } from "../sym/index.js";
 import { resolveTemplateNames } from "../templates/index.js";
@@ -67,6 +68,83 @@ export interface BreakdownOptions {
   maxDepth?: number;
 }
 
+/** Constraint, wire and signal counts from an .r1cs header (linear constraints are counted). */
+export function totalsOf(r1cs: R1cs): CircuitTotals {
+  const h = r1cs.header;
+  let linear = 0;
+  for (let i = 0; i < h.nConstraints; i++) if (r1cs.isLinear(i)) linear++;
+  return {
+    constraints: h.nConstraints,
+    linear,
+    nonLinear: h.nConstraints - linear,
+    wires: h.nWires,
+    publicOutputs: h.nPubOut,
+    publicInputs: h.nPubIn,
+    privateInputs: h.nPrvIn,
+    labels: h.nLabels,
+  };
+}
+
+const MAX_DIAGNOSTICS = 10;
+
+export interface CompileReport {
+  summary: string;
+  success: boolean;
+  optimization: Optimization;
+  /** null when compilation failed. */
+  circomVersion: string | null;
+  /** null when compilation failed. */
+  totals: CircuitTotals | null;
+  /** At most MAX_DIAGNOSTICS. */
+  errors: Diagnostic[];
+  /** At most MAX_DIAGNOSTICS. */
+  warnings: Diagnostic[];
+  omittedDiagnostics: number;
+}
+
+/**
+ * Compile and report totals or circom's diagnostics. A CompileError becomes
+ * `success: false`; every other CircomLensError (circom missing, timeout...) is thrown.
+ */
+export async function compileReport(opts: CompileOptions): Promise<CompileReport> {
+  const optimization = opts.optimization ?? "O0";
+  let compiled;
+  try {
+    compiled = await compileCircuit(opts);
+  } catch (err) {
+    // A timeout is a CompileError without diagnostics; it is not circom rejecting the circuit.
+    if (!(err instanceof CompileError) || err.diagnostics.length === 0) throw err;
+    const errors = err.diagnostics.filter((d) => d.severity === "error");
+    const warnings = err.diagnostics.filter((d) => d.severity === "warning");
+    const shown = [errors.slice(0, MAX_DIAGNOSTICS), warnings.slice(0, MAX_DIAGNOSTICS)] as const;
+    return {
+      summary: err.message,
+      success: false,
+      optimization,
+      circomVersion: null,
+      totals: null,
+      errors: shown[0],
+      warnings: shown[1],
+      omittedDiagnostics: err.diagnostics.length - shown[0].length - shown[1].length,
+    };
+  }
+  const t = totalsOf(parseR1cs(compiled.r1cs));
+  const warnings = compiled.warnings.slice(0, MAX_DIAGNOSTICS);
+  return {
+    summary:
+      `compiled at ${compiled.optimization}: ${t.nonLinear} non-linear constraints (${t.constraints} total), ` +
+      `${t.wires} wires, ${t.publicInputs} public inputs, ${t.publicOutputs} public outputs, ` +
+      `${t.privateInputs} private inputs; ${compiled.warnings.length} warnings`,
+    success: true,
+    optimization: compiled.optimization,
+    circomVersion: compiled.circomVersion,
+    totals: t,
+    errors: [],
+    warnings,
+    omittedDiagnostics: compiled.warnings.length - warnings.length,
+  };
+}
+
 /** Compile a circuit and attribute its constraints to components. */
 export async function analyzeCircuit(opts: CompileOptions): Promise<Analysis> {
   const compiled = await compileCircuit(opts);
@@ -76,24 +154,11 @@ export async function analyzeCircuit(opts: CompileOptions): Promise<Analysis> {
   const index = buildComponentIndex(sym);
   const tree = buildTree(r1cs, index, attributeConstraints(r1cs, index));
   const { names, issues } = resolveTemplateNames(index, await scanSource(opts.source, opts.includeDirs));
-
-  const h = r1cs.header;
-  let linear = 0;
-  for (let i = 0; i < h.nConstraints; i++) if (r1cs.isLinear(i)) linear++;
   return {
     source: resolve(opts.source),
     optimization: compiled.optimization,
     circomVersion: compiled.circomVersion,
-    totals: {
-      constraints: h.nConstraints,
-      linear,
-      nonLinear: h.nConstraints - linear,
-      wires: h.nWires,
-      publicOutputs: h.nPubOut,
-      publicInputs: h.nPubIn,
-      privateInputs: h.nPrvIn,
-      labels: h.nLabels,
-    },
+    totals: totalsOf(r1cs),
     tree,
     warnings: compiled.warnings,
     templateNames: names,

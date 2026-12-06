@@ -16,6 +16,8 @@ export interface SourceScan {
   templates: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>;
   /** Human-readable problems (unreadable include, ...). Never thrown. */
   issues: string[];
+  /** Real paths of every file scanned, entry file first. */
+  files: string[];
 }
 
 const IDENT = "[A-Za-z_$][\\w$]*";
@@ -94,7 +96,7 @@ export async function scanSource(source: string, includeDirs: readonly string[] 
 
   const issues: string[] = [];
   const raw = new Map<string, Map<string, string[]>>();
-  const visited = new Set<string>();
+  const visited = new Set<string>(); // insertion order = visit order
   let mainTemplate: string | null = null;
 
   const scanText = async (file: string, text: string, isEntry: boolean): Promise<void> => {
@@ -161,5 +163,5 @@ export async function scanSource(source: string, includeDirs: readonly string[] 
     }
     templates.set(name, kept);
   }
-  return { mainTemplate, templates, issues };
+  return { mainTemplate, templates, issues, files: [...visited] };
 }
