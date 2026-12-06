@@ -1,4 +1,14 @@
-import { analyzeCircuit, constraintBreakdown, templateBreakdown } from "@circom-lens/core";
+import { writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+
+import {
+  CircomLensError,
+  analyzeCircuit,
+  constraintBreakdown,
+  renderFlamegraph,
+  templateBreakdown,
+  type Analysis,
+} from "@circom-lens/core";
 
 import {
   OPTIMIZATION_HELP,
@@ -23,6 +33,7 @@ ${OPTIMIZATION_HELP}
                        group by component instance (default) or by template
   -l, --include DIR    add an include path for circom (repeatable)
   --json               print the result as JSON
+  --html FILE          also write a self-contained HTML flamegraph
   -h, --help           show this help
 `;
 
@@ -36,6 +47,7 @@ export const breakdown: Command = {
       by: { type: "string" },
       include: { type: "string", short: "l", multiple: true },
       json: { type: "boolean" },
+      html: { type: "string" },
       help: { type: "boolean", short: "h" },
     });
     if (values.help) {
@@ -52,6 +64,8 @@ export const breakdown: Command = {
     const maxDepth = integerOption("depth", values.depth, 0);
 
     const analysis = await analyzeCircuit({ source, optimization, includeDirs: values.include ?? [], env: io.env });
+    // Written before the table so a bad path fails fast; it always draws the instance tree.
+    if (values.html !== undefined) await writeFlamegraph(analysis, values.html, io.stderr);
     const opts: { topN?: number; maxDepth?: number } = {};
     if (topN !== undefined) opts.topN = topN;
     if (by === "template") {
@@ -68,3 +82,14 @@ export const breakdown: Command = {
     return 0;
   },
 };
+
+async function writeFlamegraph(analysis: Analysis, file: string, stderr: (text: string) => void): Promise<void> {
+  const abs = resolve(file);
+  try {
+    await writeFile(abs, renderFlamegraph(analysis));
+  } catch (err) {
+    throw new CircomLensError(`cannot write ${abs}: ${(err as Error).message}`);
+  }
+  // stderr, so --json output on stdout stays parseable.
+  stderr(`wrote flamegraph: ${abs}\n`);
+}

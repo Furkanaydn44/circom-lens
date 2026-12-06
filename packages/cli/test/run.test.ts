@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -282,4 +282,50 @@ component main = T();
     expect(r.code).toBe(1);
     expect(r.stderr).toContain('unknown git ref "no-such-ref-xyz"');
   });
+});
+
+describe.skipIf(!hasCircom)("breakdown --html", () => {
+  async function inTemp<T>(fn: (dir: string) => Promise<T>): Promise<T> {
+    const dir = await mkdtemp(join(tmpdir(), "circom-lens-cli-"));
+    try {
+      return await fn(dir);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  test("writes a flamegraph and keeps the table on stdout", async () => {
+    await inTemp(async (dir) => {
+      const out = join(dir, "f.html");
+      const r = await cli(["breakdown", ARRAYS, "--html", out]);
+      expect(r.code).toBe(0);
+      const html = await readFile(out, "utf8");
+      expect(html.startsWith("<!doctype html>")).toBe(true);
+      expect(html).toContain('data-path="main.sq[0]"');
+      expect(r.stderr).toContain(`wrote flamegraph: ${out}`);
+      expect(r.stdout).toMatch(/^ {2}main\.sq\[0\]\s/m);
+    });
+  });
+
+  test("--json stays pure JSON on stdout, also with --by template", async () => {
+    await inTemp(async (dir) => {
+      const out = join(dir, "f.html");
+      const r = await cli(["breakdown", TEMPLATES, "--by", "template", "--json", "--html", out]);
+      expect(r.code).toBe(0);
+      expect(() => JSON.parse(r.stdout) as unknown).not.toThrow();
+      // The flamegraph always draws the instance tree.
+      expect(await readFile(out, "utf8")).toContain('data-path="main.p[0]"');
+    });
+  });
+
+  test("an unwritable path exits 1", async () => {
+    const r = await cli(["breakdown", ARRAYS, "--html", "/nonexistent-dir/f.html"]);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("cannot write /nonexistent-dir/f.html");
+  });
+});
+
+test("breakdown --html without a value is a usage error", async () => {
+  const r = await cli(["breakdown", ARRAYS, "--html"]);
+  expect(r.code).toBe(2);
 });
