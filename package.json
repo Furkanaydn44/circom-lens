@@ -9,8 +9,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -b packages/core packages/cli",
-    "typecheck": "tsc -p packages/core/tsconfig.test.json && tsc -p packages/cli/tsconfig.test.json",
+    "build": "tsc -b packages/core packages/cli packages/mcp",
+    "typecheck": "tsc -p packages/core/tsconfig.test.json && tsc -p packages/cli/tsconfig.test.json && tsc -p packages/mcp/tsconfig.test.json",
+    "pretest": "npm run build",
     "test": "vitest run",
     "test:watch": "vitest"
   },

@@ -1,0 +1,24 @@
+{
+  "name": "circom-lens-mcp",
+  "version": "0.0.0",
+  "description": "MCP server that gives AI agents a constraint-cost lens for Circom circuits.",
+  "type": "module",
+  "bin": {
+    "circom-lens-mcp": "./dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.json"
+  },
+  "dependencies": {
+    "@circom-lens/core": "0.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}
