@@ -4,7 +4,7 @@
 
 ## What is measured
 
-The gas of an external call to `verifyProof` from another contract, in `forge test`. That includes the call itself and its ABI encoding (about 2.4k gas over the verifier's own execution), but not the 21k base cost of the transaction or the transaction's calldata, which depend on how your contract is called.
+The gas of a contract's external call to an already deployed verifier's `verifyProof`, in `forge test`. Each verifier is deployed in `setUp`, so the measured call pays the cold account access (EIP-2929) that a real caller pays. That, the call itself and its ABI encoding add about 4.9k gas over the verifier's own execution. The 21k base cost of the transaction and the transaction's calldata are not included; they depend on how your contract is called. `results.json` also records each verifier's deployed bytecode size.
 
 - **Circuit:** `circuits/bench.circom`, with n public inputs and a single constraint. Verifier gas depends on the proof system and the number of public signals, not on the constraint count.
 - **Size control:** the same circuit at n = 1 with 1000 extra constraints. The results are in `results.json` under `sizeCheck`.

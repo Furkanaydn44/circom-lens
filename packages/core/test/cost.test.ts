@@ -11,9 +11,10 @@ interface Point {
   constraints: number;
   gas: { min: number; max: number };
   samples: number[];
+  deployedBytes: number;
 }
 interface Results {
-  tools: { snarkjs: string; solc: string; evm: string };
+  tools: { snarkjs: string; solc: string; optimizerRuns: number; evm: string };
   metric: string;
   points: Point[];
   sizeCheck: { points: Point[] };
@@ -36,10 +37,10 @@ describe("estimateVerifierGas", () => {
     }
   });
 
-  test("ranges stay tight: at most 5k wide", () => {
+  test("ranges stay tight: at most 6k wide", () => {
     for (const system of SYSTEMS) {
       const { gas } = estimateVerifierGas({ proofSystem: system, publicSignals: 8 });
-      expect(gas.high - gas.low).toBeLessThanOrEqual(5_000);
+      expect(gas.high - gas.low).toBeLessThanOrEqual(6_000);
     }
   });
 
@@ -52,28 +53,63 @@ describe("estimateVerifierGas", () => {
     }
   });
 
-  test("groth16 at 3 public signals", () => {
+  test("groth16 at 3 public signals; a range that rounds to one value prints once", () => {
     const e = estimateVerifierGas({ proofSystem: "groth16", publicSignals: 3 });
-    expect(e).toMatchObject({ proofSystem: "groth16", curve: "bn254", publicSignals: 3 });
-    expect(e.gas).toEqual({ low: 204_300, high: 204_700 });
-    expect(e.formula).toBe("184.3k + 6.74k·n (±0.2k)");
-    expect(e.summary).toBe("groth16 verifier ≈ 204k–205k gas for 3 public signals (measured, snarkjs 0.7.6)");
+    expect(e).toMatchObject({ proofSystem: "groth16", curve: "bn254", publicSignals: 3, confidence: "measured" });
+    expect(e.gas).toEqual({ low: 206_940, high: 207_140 });
+    expect(e.formula).toBe("186.8k + 6.75k·n (±0.1k)");
+    expect(e.summary).toBe("groth16 verifier ≈ 207k gas for 3 public signals (measured, snarkjs 0.7.6)");
   });
 
-  test("a range that rounds to one value prints once", () => {
-    const e = estimateVerifierGas({ proofSystem: "groth16", publicSignals: 1 });
-    expect(e.gas).toEqual({ low: 190_820, high: 191_220 });
-    expect(e.summary).toBe("groth16 verifier ≈ 191k gas for 1 public signal (measured, snarkjs 0.7.6)");
+  test("counts outside 1–32 are labelled extrapolated, in the summary and in confidence", () => {
+    for (const n of [0, 33, 500]) {
+      const e = estimateVerifierGas({ proofSystem: "groth16", publicSignals: n });
+      expect(e.confidence).toBe("extrapolated");
+      expect(e.summary).toMatch(/\(extrapolated from measurements at 1–32 public signals, snarkjs 0\.7\.6\)$/);
+    }
+    for (const n of [1, 32]) {
+      expect(estimateVerifierGas({ proofSystem: "groth16", publicSignals: n }).confidence).toBe("measured");
+    }
+  });
+
+  test("the contract size limit matches the measured bytecode sizes", () => {
+    const LIMIT = 24_576;
+    for (const system of SYSTEMS) {
+      const pts = results.points.filter((p) => p.system === system);
+      const xs = pts.map((p) => p.publicSignals);
+      const ys = pts.map((p) => p.deployedBytes);
+      const mx = xs.reduce((a, b) => a + b) / xs.length;
+      const my = ys.reduce((a, b) => a + b) / ys.length;
+      const slope =
+        xs.reduce((a, x, i) => a + (x - mx) * (ys[i]! - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0);
+      const max = Math.floor((LIMIT - (my - slope * mx)) / slope);
+      expect(estimateVerifierGas({ proofSystem: system, publicSignals: max }).fitsContractSizeLimit, system).toBe(true);
+      expect(estimateVerifierGas({ proofSystem: system, publicSignals: max + 1 }).fitsContractSizeLimit, system).toBe(false);
+    }
+  });
+
+  test("warns when the verifier would exceed the contract size limit", () => {
+    expect(estimateVerifierGas({ proofSystem: "fflonk", publicSignals: 38 }).tips).toEqual([
+      "Hashing the 38 public signals into one inside the circuit would cut verifier gas to about 187k, " +
+        "at the cost of extra constraints for the hash.",
+    ]);
+    const e = estimateVerifierGas({ proofSystem: "fflonk", publicSignals: 39 });
+    expect(e.fitsContractSizeLimit).toBe(false);
+    expect(e.tips).toContain(
+      "A snarkjs fflonk verifier for 39 public signals is larger than the 24,576-byte contract size limit " +
+        "(EIP-170, reached at about 38); it cannot be deployed as generated.",
+    );
   });
 
   test("assumptions name the tools, the metric, the measured range and the size control", () => {
     const e = estimateVerifierGas({ proofSystem: "plonk", publicSignals: 4 });
-    const { snarkjs, solc, evm } = results.tools;
+    const { snarkjs, solc, optimizerRuns, evm } = results.tools;
     expect(e.assumptions).toEqual([
-      `snarkjs ${snarkjs} Solidity verifier, solc ${solc}, EVM ${evm}; BN254 precompiles at EIP-1108 prices`,
+      `snarkjs ${snarkjs} Solidity verifier, solc ${solc} (optimizer, ${optimizerRuns} runs), EVM ${evm}; ` +
+        "BN254 precompiles at EIP-1108 prices",
       results.metric,
       "verifier gas depends on the proof system and the number of public signals, not on the constraint count",
-      "measured for 1–32 public signals; larger counts extrapolate the linear fit",
+      "measured for 1–32 public signals; other counts extrapolate the linear fit",
       "the range covers every measured proof, including a control circuit with 1000 extra constraints",
     ]);
   });
@@ -89,7 +125,7 @@ describe("estimateVerifierGas", () => {
     expect(one.summary).toContain("for 1 public signal (");
     const four = estimateVerifierGas({ proofSystem: "groth16", publicSignals: 4 });
     expect(four.tips).toEqual([
-      "Hashing the 4 public signals into one inside the circuit would cut verifier gas to about 191k, " +
+      "Hashing the 4 public signals into one inside the circuit would cut verifier gas to about 193k–194k, " +
         "at the cost of extra constraints for the hash.",
     ]);
   });

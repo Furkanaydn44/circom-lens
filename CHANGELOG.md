@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `circom-lens-mcp`: an MCP server (stdio) with `compile_circuit`, `constraint_breakdown`, `diff_circuits` and `estimate_costs`, the `optimize-circuit` and `review-circuit-cost` prompts, file access confined to a root directory, and a circom timeout.
 - Examples and golden tests on Semaphore, zk-kit and a Tornado-style mixer.
 - PLONK verifier gas estimates.
+- Gas estimates report `fitsContractSizeLimit` and warn when a snarkjs verifier would exceed the EIP-170 contract size limit; counts outside the measured 1–32 public signals are labelled `extrapolated`.
 - `bench/gas`: measures snarkjs verifier gas in Foundry; results in `bench/gas/results.json`.
 
 ### Changed

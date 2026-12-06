@@ -60,7 +60,7 @@ describe("estimate_costs", () => {
     const client = await connect(config);
     const r = await call(client, "estimate_costs", { proof_system: "groth16", public_inputs: 3 });
     expect(r.isError).toBeFalsy();
-    expect(r.structuredContent).toMatchObject({ gas: { low: 204_300, high: 204_700 } });
+    expect(r.structuredContent).toMatchObject({ gas: { low: 206_940, high: 207_140 } });
     expect(text(r)).toMatch(/^groth16 verifier ≈/);
   });
 
@@ -68,7 +68,7 @@ describe("estimate_costs", () => {
     const client = await connect(config);
     const r = await call(client, "estimate_costs", { proof_system: "plonk", public_inputs: 1 });
     expect(r.isError).toBeFalsy();
-    expect(r.structuredContent).toMatchObject({ confidence: "measured", gas: { low: 260_930, high: 265_130 } });
+    expect(r.structuredContent).toMatchObject({ confidence: "measured", gas: { low: 262_630, high: 267_830 } });
   });
 
   test("invalid input is rejected by schema validation", async () => {

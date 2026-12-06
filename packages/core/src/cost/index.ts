@@ -23,7 +23,10 @@ export interface GasEstimate {
   gas: { low: number; high: number };
   formula: string;
   assumptions: string[];
-  confidence: "measured";
+  /** "extrapolated" outside the measured range of public signal counts. */
+  confidence: "measured" | "extrapolated";
+  /** Whether the snarkjs verifier for this many public signals fits the EIP-170 contract size limit. */
+  fitsContractSizeLimit: boolean;
   /** What the formula was fitted to. */
   measured: { snarkjs: string; publicSignals: { min: number; max: number } };
   tips: string[];
@@ -34,21 +37,34 @@ interface Formula {
   base: number;
   perSignal: number;
   tolerance: number;
+  /**
+   * Largest public signal count whose verifier fits the 24,576-byte EIP-170
+   * limit, from a linear fit of the measured deployed bytecode sizes.
+   */
+  maxDeployableSignals: number;
 }
 
 const FORMULAS: Record<ProofSystem, Formula> = {
-  groth16: { base: 184_280, perSignal: 6_740, tolerance: 200 },
-  plonk: { base: 262_130, perSignal: 900, tolerance: 2_100 },
-  fflonk: { base: 183_490, perSignal: 840, tolerance: 300 },
+  groth16: { base: 186_790, perSignal: 6_750, tolerance: 100, maxDeployableSignals: 246 },
+  plonk: { base: 264_290, perSignal: 940, tolerance: 2_600, maxDeployableSignals: 93 },
+  fflonk: { base: 186_090, perSignal: 840, tolerance: 300, maxDeployableSignals: 38 },
 };
 
-const MEASURED = { snarkjs: "0.7.6", solc: "0.8.30", evm: "prague", publicSignals: { min: 1, max: 32 } };
+const MEASURED = {
+  snarkjs: "0.7.6",
+  solc: "0.8.30",
+  optimizerRuns: 200,
+  evm: "prague",
+  publicSignals: { min: 1, max: 32 },
+};
 
 const ASSUMPTIONS = [
-  `snarkjs ${MEASURED.snarkjs} Solidity verifier, solc ${MEASURED.solc}, EVM ${MEASURED.evm}; BN254 precompiles at EIP-1108 prices`,
-  "gas of an external call to verifyProof from a contract (call overhead included; transaction base cost and outer calldata excluded)",
+  `snarkjs ${MEASURED.snarkjs} Solidity verifier, solc ${MEASURED.solc} (optimizer, ${MEASURED.optimizerRuns} runs), ` +
+    `EVM ${MEASURED.evm}; BN254 precompiles at EIP-1108 prices`,
+  "gas of a contract's external call to an already deployed verifier's verifyProof " +
+    "(cold account access and call overhead included; transaction base cost and outer calldata excluded)",
   "verifier gas depends on the proof system and the number of public signals, not on the constraint count",
-  `measured for ${MEASURED.publicSignals.min}–${MEASURED.publicSignals.max} public signals; larger counts extrapolate the linear fit`,
+  `measured for ${MEASURED.publicSignals.min}–${MEASURED.publicSignals.max} public signals; other counts extrapolate the linear fit`,
   "the range covers every measured proof, including a control circuit with 1000 extra constraints",
 ];
 
@@ -79,23 +95,36 @@ export function estimateVerifierGas(opts: {
   if (!Number.isInteger(n) || n < 0) throw new RangeError(`publicSignals must be an integer >= 0, got ${n}`);
   const formula = FORMULAS[opts.proofSystem];
   const gas = gasRange(formula, n);
-  const tips =
-    n > 1
-      ? [
-          `Hashing the ${n} public signals into one inside the circuit would cut verifier gas to about ` +
-            `${range(gasRange(formula, 1))}, at the cost of extra constraints for the hash.`,
-        ]
-      : [];
+  const fitsContractSizeLimit = n <= formula.maxDeployableSignals;
+  const tips: string[] = [];
+  if (n > 1) {
+    tips.push(
+      `Hashing the ${n} public signals into one inside the circuit would cut verifier gas to about ` +
+        `${range(gasRange(formula, 1))}, at the cost of extra constraints for the hash.`,
+    );
+  }
+  if (!fitsContractSizeLimit) {
+    tips.push(
+      `A snarkjs ${opts.proofSystem} verifier for ${n} public signals is larger than the 24,576-byte contract size limit ` +
+        `(EIP-170, reached at about ${formula.maxDeployableSignals}); it cannot be deployed as generated.`,
+    );
+  }
   const signals = `${n} public signal${n === 1 ? "" : "s"}`;
+  const { min, max } = MEASURED.publicSignals;
+  const measured = n >= min && n <= max;
+  const label = measured
+    ? `measured, snarkjs ${MEASURED.snarkjs}`
+    : `extrapolated from measurements at ${min}–${max} public signals, snarkjs ${MEASURED.snarkjs}`;
   return {
-    summary: `${opts.proofSystem} verifier ≈ ${range(gas)} gas for ${signals} (measured, snarkjs ${MEASURED.snarkjs})`,
+    summary: `${opts.proofSystem} verifier ≈ ${range(gas)} gas for ${signals} (${label})`,
     proofSystem: opts.proofSystem,
     curve: "bn254",
     publicSignals: n,
     gas,
     formula: formulaText(formula),
     assumptions: [...ASSUMPTIONS],
-    confidence: "measured",
+    confidence: measured ? "measured" : "extrapolated",
+    fitsContractSizeLimit,
     measured: { snarkjs: MEASURED.snarkjs, publicSignals: { ...MEASURED.publicSignals } },
     tips,
   };

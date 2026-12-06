@@ -73,6 +73,6 @@ Paths are relative to the root. Results carry a one-line summary and the same da
 ## What it does not do
 
 - **Attribution is heuristic.** An `.r1cs` file has no source locations, so constraints are assigned to components from the wires they touch (see [attribution.md](attribution.md)). It is most faithful at `O0`, the default. At `O1`/`O2` circom merges and removes constraints, which blurs it. Every result says `"attribution": "heuristic"` and names its optimization level.
-- **Gas is a fitted measurement, not a quote.** It is the gas of a contract calling a snarkjs 0.7.6 verifier, measured at 1–32 public signals; the transaction's 21k base cost and calldata come on top (see [gas.md](gas.md)). Verifier gas depends on the proof system and the number of public signals, **not** on the constraint count.
+- **Gas is a fitted measurement, not a quote.** It is the gas of a contract calling an already deployed snarkjs 0.7.6 verifier, measured at 1–32 public signals; the transaction's 21k base cost and calldata come on top (see [gas.md](gas.md)). Verifier gas depends on the proof system and the number of public signals, **not** on the constraint count.
 - **No proving, setup or verification.** It does not wrap snarkjs. Other MCP servers do that.
 - **No soundness checks.** A lower constraint count can mean a missing constraint. Review optimizations for soundness yourself.

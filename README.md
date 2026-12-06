@@ -109,7 +109,7 @@ More than half of Semaphore is the S-box (`Sigma`) of its 22 Poseidon hashes; mo
 ## What it does not do
 
 - **Attribution is a heuristic.** An `.r1cs` file has no source locations, so each constraint is assigned to a component from the signals it touches ([how](docs/attribution.md)). It is most faithful at `--O0`, the default; `--O1`/`--O2` merge and remove constraints, which blurs it. Every result says `"attribution": "heuristic"` and names its optimization level.
-- **Gas is a fitted measurement, not a quote.** It is the gas of a contract calling a snarkjs 0.7.6 verifier, measured at 1–32 public signals; the transaction's 21k base cost and calldata come on top ([details](docs/gas.md)). Verifier gas depends on the proof system and the number of public signals, **not** on the constraint count. Constraints drive proving time and memory instead.
+- **Gas is a fitted measurement, not a quote.** It is the gas of a contract calling an already deployed snarkjs 0.7.6 verifier, measured at 1–32 public signals; the transaction's 21k base cost and calldata come on top ([details](docs/gas.md)). Verifier gas depends on the proof system and the number of public signals, **not** on the constraint count. Constraints drive proving time and memory instead.
 - **No proving, trusted setup or verification.** Use snarkjs for that.
 - **No soundness checks.** A lower constraint count can mean a missing constraint. Review every optimization for soundness.
 - **No Noir.** Use the official `noir-profiler`.

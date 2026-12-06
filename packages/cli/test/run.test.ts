@@ -45,8 +45,8 @@ describe("cost", () => {
   test("prints the estimate for a public signal count", async () => {
     const r = await cli(["cost", "--system", "groth16", "--public-inputs", "3"]);
     expect(r.code).toBe(0);
-    expect(r.stdout).toContain("groth16 verifier ≈ 204k–205k gas for 3 public signals");
-    expect(r.stdout).toContain("formula: 184.3k + 6.74k·n (±0.2k)");
+    expect(r.stdout).toContain("groth16 verifier ≈ 207k gas for 3 public signals");
+    expect(r.stdout).toContain("formula: 186.8k + 6.75k·n (±0.1k)");
     expect(r.stdout).toContain("- verifier gas depends on the proof system and the number of public signals");
     expect(r.stdout).toContain("Hashing the 3 public signals");
   });
@@ -54,13 +54,13 @@ describe("cost", () => {
   test("--json prints the estimate object", async () => {
     const r = await cli(["cost", "--system", "fflonk", "--public-inputs", "0", "--json"]);
     expect(r.code).toBe(0);
-    expect(JSON.parse(r.stdout)).toMatchObject({ proofSystem: "fflonk", gas: { low: 183_190, high: 183_790 } });
+    expect(JSON.parse(r.stdout)).toMatchObject({ proofSystem: "fflonk", gas: { low: 185_790, high: 186_390 } });
   });
 
   test("plonk is measured like the other systems", async () => {
     const r = await cli(["cost", "--system", "plonk", "--public-inputs", "1"]);
     expect(r.code).toBe(0);
-    expect(r.stdout).toMatch(/^plonk verifier ≈ 261k–265k gas for 1 public signal \(measured, snarkjs 0\.7\.6\)$/m);
+    expect(r.stdout).toMatch(/^plonk verifier ≈ 263k–268k gas for 1 public signal \(measured, snarkjs 0\.7\.6\)$/m);
   });
 
   test.each([
