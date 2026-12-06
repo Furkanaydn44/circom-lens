@@ -10,3 +10,6 @@ bench/gas/lib/
 bench/gas/out/
 bench/gas/cache/
 bench/gas/generated/
+
+# copied from the root at pack time
+packages/*/LICENSE

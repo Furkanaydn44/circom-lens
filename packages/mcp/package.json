@@ -2,6 +2,26 @@
   "name": "circom-lens-mcp",
   "version": "0.0.0",
   "description": "MCP server that gives AI agents a constraint-cost lens for Circom circuits.",
+  "keywords": [
+    "circom",
+    "zero-knowledge",
+    "mcp",
+    "model-context-protocol",
+    "zk-snarks",
+    "developer-tools",
+    "mcp-server"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Furkanaydn44/circom-lens.git",
+    "directory": "packages/mcp"
+  },
+  "homepage": "https://github.com/Furkanaydn44/circom-lens#readme",
+  "bugs": {
+    "url": "https://github.com/Furkanaydn44/circom-lens/issues"
+  },
+  "author": "Furkan (Furkanaydn44)",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "circom-lens-mcp": "./dist/main.js"
@@ -10,15 +30,14 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -b tsconfig.json"
+    "build": "tsup",
+    "prepack": "cp ../../LICENSE LICENSE"
   },
   "dependencies": {
-    "@circom-lens/core": "0.0.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^4.6.7"
   },
   "engines": {
     "node": ">=22"
-  },
-  "license": "MIT"
+  }
 }

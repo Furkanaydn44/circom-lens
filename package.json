@@ -9,7 +9,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -b packages/core packages/cli packages/mcp",
+    "build": "tsc -b packages/core && npm run build -w circom-lens -w circom-lens-mcp",
     "typecheck": "tsc -p packages/core/tsconfig.test.json && tsc -p packages/cli/tsconfig.test.json && tsc -p packages/mcp/tsconfig.test.json",
     "pretest": "npm run build",
     "test": "vitest run",
@@ -18,6 +18,7 @@
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "tsup": "^9.0.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }

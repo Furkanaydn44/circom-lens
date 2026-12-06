@@ -2,6 +2,26 @@
   "name": "circom-lens",
   "version": "0.0.0",
   "description": "Per-component constraint breakdown for Circom circuits.",
+  "keywords": [
+    "circom",
+    "zero-knowledge",
+    "mcp",
+    "model-context-protocol",
+    "zk-snarks",
+    "developer-tools",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Furkanaydn44/circom-lens.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/Furkanaydn44/circom-lens#readme",
+  "bugs": {
+    "url": "https://github.com/Furkanaydn44/circom-lens/issues"
+  },
+  "author": "Furkan (Furkanaydn44)",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "circom-lens": "./dist/main.js"
@@ -10,13 +30,10 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -b tsconfig.json"
-  },
-  "dependencies": {
-    "@circom-lens/core": "0.0.0"
+    "build": "tsup",
+    "prepack": "cp ../../LICENSE LICENSE"
   },
   "engines": {
     "node": ">=22"
-  },
-  "license": "MIT"
+  }
 }
