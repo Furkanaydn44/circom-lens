@@ -44,15 +44,47 @@ out="$(npx --no-install circom-lens cost --system groth16 --public-inputs 2)"
 grep -q '^groth16 verifier ≈' <<<"$out" || fail "unexpected cost output: $out"
 npx --no-install circom-lens --help >/dev/null || fail "circom-lens --help failed"
 
-# The MCP server prints its root on stderr at startup, then waits on stdin.
-err="$tmp/mcp.err"
-CIRCOM_LENS_ROOT="$app" npx --no-install circom-lens-mcp <&- 2>"$err" >/dev/null &
-pid=$!
-for _ in $(seq 50); do
-  grep -q '^circom-lens-mcp: root ' "$err" && break
-  sleep 0.1
-done
-kill "$pid" 2>/dev/null || true
-grep -q '^circom-lens-mcp: root ' "$err" || fail "circom-lens-mcp did not start: $(cat "$err")"
+# The MCP server must answer an MCP handshake and list its tools; a crash after
+# startup (for example a newer SDK or zod resolved by this clean install) fails here.
+CIRCOM_LENS_ROOT="$app" node --input-type=module - "$app/node_modules/.bin/circom-lens-mcp" <<'NODE' || fail "circom-lens-mcp did not answer tools/list"
+import { spawn } from "node:child_process";
+
+const child = spawn(process.argv[2], [], { stdio: ["pipe", "pipe", "pipe"] });
+let stderr = "";
+child.stderr.on("data", (d) => (stderr += d));
+const timer = setTimeout(() => done(`timed out; stderr: ${stderr}`), 10_000);
+function done(error) {
+  clearTimeout(timer);
+  child.kill();
+  if (error) {
+    console.error(`pack-smoke: ${error}`);
+    process.exit(1);
+  }
+}
+child.on("exit", (code) => done(`server exited with ${code}; stderr: ${stderr}`));
+let buffer = "";
+child.stdout.on("data", (d) => {
+  buffer += d;
+  for (let i; (i = buffer.indexOf("\n")) >= 0; ) {
+    const message = JSON.parse(buffer.slice(0, i));
+    buffer = buffer.slice(i + 1);
+    if (message.id === 1) {
+      send({ jsonrpc: "2.0", method: "notifications/initialized" });
+      send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
+    } else if (message.id === 2) {
+      const names = (message.result?.tools ?? []).map((t) => t.name);
+      child.removeAllListeners("exit");
+      done(names.includes("estimate_costs") ? undefined : `tools/list returned ${JSON.stringify(names)}`);
+    }
+  }
+});
+const send = (m) => child.stdin.write(`${JSON.stringify(m)}\n`);
+send({
+  jsonrpc: "2.0",
+  id: 1,
+  method: "initialize",
+  params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "pack-smoke", version: "0" } },
+});
+NODE
 
 echo "pack-smoke: ok"
