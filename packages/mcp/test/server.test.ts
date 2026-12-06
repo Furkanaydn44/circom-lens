@@ -17,7 +17,12 @@ describe("server", () => {
   test("lists the tools", async () => {
     const client = await connect(config);
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["compile_circuit", "constraint_breakdown", "estimate_costs"]);
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      "compile_circuit",
+      "constraint_breakdown",
+      "diff_circuits",
+      "estimate_costs",
+    ]);
   });
 });
 
@@ -148,6 +153,92 @@ component main = Main();
       const result = r.structuredContent as { rows: unknown[]; truncated: boolean };
       expect(result.rows).toHaveLength(15);
       expect(result.truncated).toBe(true);
+    });
+  });
+});
+
+const hasGit = await promisify(execFile)("git", ["--version"]).then(
+  () => true,
+  () => false,
+);
+
+const ONE = "template T() { signal input a; signal output b; b <== a * a; }\ncomponent main = T();\n";
+const TWO =
+  "template T() { signal input a; signal output b; signal m; m <== a * a; b <== m * a; }\ncomponent main = T();\n";
+
+describe.skipIf(!hasCircom)("diff_circuits", () => {
+  test("compares two files", async () => {
+    const client = await connect(config);
+    const r = await call(client, "diff_circuits", {
+      before_path: "circom/multiplier.circom",
+      after_path: "circom/nested.circom",
+    });
+    expect(r.isError).toBeFalsy();
+    const d = r.structuredContent as {
+      before: { totals: { constraints: number } };
+      after: { totals: { constraints: number } };
+      totalDelta: { constraints: number };
+    };
+    expect(d.totalDelta.constraints).toBe(d.after.totals.constraints - d.before.totals.constraints);
+    expect(d.totalDelta.constraints).not.toBe(0);
+  });
+
+  test.skipIf(!hasGit)("compares the working copy with a git ref", async () => {
+    await withTempRoot(async (root) => {
+      const git = (...args: string[]) =>
+        promisify(execFile)("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args]);
+      await git("init", "-q");
+      await writeFile(join(root, "c.circom"), ONE);
+      await git("add", "-A");
+      await git("commit", "-q", "-m", "init");
+      await writeFile(join(root, "c.circom"), TWO);
+      const client = await connect({ root, timeoutMs: 120_000, env: process.env });
+      const r = await call(client, "diff_circuits", { after_path: "c.circom", git_ref: "HEAD" });
+      expect(r.isError).toBeFalsy();
+      const d = r.structuredContent as { before: { source: string }; totalDelta: { constraints: number } };
+      expect(d.totalDelta.constraints).toBeGreaterThan(0);
+      expect(d.before.source).toBe("c.circom@HEAD");
+    });
+  });
+
+  test("needs exactly one of before_path and git_ref", async () => {
+    const client = await connect(config);
+    for (const args of [
+      { after_path: "circom/nested.circom" },
+      { after_path: "circom/nested.circom", before_path: "circom/multiplier.circom", git_ref: "HEAD" },
+    ]) {
+      const r = await call(client, "diff_circuits", args);
+      expect(r.isError).toBe(true);
+      expect(text(r)).toBe("pass exactly one of before_path or git_ref");
+    }
+  });
+
+  test("an option-like git ref is rejected", async () => {
+    const r = await call(await connect(config), "diff_circuits", {
+      after_path: "circom/nested.circom",
+      git_ref: "--output=/tmp/x",
+    });
+    expect(r.isError).toBe(true);
+    expect(text(r)).toMatch(/invalid git ref/);
+  });
+
+  test("a before_path outside the root is an isError result", async () => {
+    const r = await call(await connect(config), "diff_circuits", {
+      after_path: "circom/nested.circom",
+      before_path: "../../../../package.json",
+    });
+    expect(r.isError).toBe(true);
+    expect(text(r)).toContain("outside the allowed root");
+  });
+
+  test("honours the server's compile timeout", async () => {
+    await withTempRoot(async (root) => {
+      await writeFile(join(root, "a.circom"), ONE);
+      await writeFile(join(root, "b.circom"), TWO);
+      const client = await connect({ root, timeoutMs: 300, env: { CIRCOM_PATH: await writeSlowCircom(root) } });
+      const r = await call(client, "diff_circuits", { before_path: "a.circom", after_path: "b.circom" });
+      expect(r.isError).toBe(true);
+      expect(text(r)).toMatch(/did not finish within 300 ms/);
     });
   });
 });

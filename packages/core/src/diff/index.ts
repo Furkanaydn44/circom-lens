@@ -236,6 +236,8 @@ export type CompareOptions = {
   optimization?: Optimization;
   includeDirs?: readonly string[];
   env?: Readonly<Record<string, string | undefined>>;
+  /** Per-compile limit; see CompileOptions.timeoutMs. */
+  timeoutMs?: number;
 } & DiffOptions &
   ({ before: string; gitRef?: never } | { gitRef: string; before?: never });
 
@@ -243,7 +245,11 @@ export type CompareOptions = {
 export async function compareCircuits(opts: CompareOptions): Promise<DiffResult> {
   const optimization = opts.optimization ?? "O0";
   const includeDirs = opts.includeDirs ?? [];
-  const base = { optimization, env: opts.env ?? process.env };
+  const base = {
+    optimization,
+    env: opts.env ?? process.env,
+    ...(opts.timeoutMs === undefined ? {} : { timeoutMs: opts.timeoutMs }),
+  };
   const diffOpts: DiffOptions = {};
   if (opts.topN !== undefined) diffOpts.topN = opts.topN;
   if (opts.maxDepth !== undefined) diffOpts.maxDepth = opts.maxDepth;

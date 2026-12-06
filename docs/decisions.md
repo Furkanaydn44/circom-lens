@@ -157,3 +157,9 @@ Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from 
   - Schema violations are reported by the SDK (1.32) as `isError` results.
 - **Results** have two text blocks: the one-line summary, then compact JSON. The same object is also sent as `structuredContent`.
 - **circom gets a timeout** (`CIRCOM_LENS_TIMEOUT_MS`, default 120 s, at least 1 s). A runaway compile cannot hang an agent's session. It is killed with SIGKILL and reported as an `isError`.
+- **`diff_circuits` with `git_ref` does not guard the "before" side file by file.**
+  - `after_path` (and `before_path`, when given) goes through the same root and include checks as the other tools.
+  - With `git_ref`, the old version is materialized from the repository that contains `after_path`, into a temp dir outside the root. Its files are that repository's own history, not paths the agent chose, so the root check does not apply to them.
+  - The include dirs are the ones already checked for the "after" side, remapped into the old tree when they are inside the repository.
+  - Refs starting with `-` are rejected before git runs, so a ref cannot become a git option.
+- **`compareCircuits` takes `timeoutMs`**, so a diff respects `CIRCOM_LENS_TIMEOUT_MS` like the other tools. Each of the two compiles gets the full limit.
