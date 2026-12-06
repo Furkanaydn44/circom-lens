@@ -1,16 +1,11 @@
-import { CircomLensError, compareCircuits, type CompareOptions } from "@circom-lens/core";
+import { compareCircuits, type CompareOptions } from "@circom-lens/core";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import type { ServerConfig } from "../config.js";
 import { guardCircuit, guardMaterialized } from "../paths.js";
 import { guarded, ok } from "../result.js";
-import { circuitInput, viewInput } from "./inputs.js";
-
-/** The arguments are individually valid but do not fit together. */
-export class ArgumentError extends CircomLensError {
-  override name = "ArgumentError";
-}
+import { ArgumentError, circuitInput, viewInput } from "./inputs.js";
 
 const { path: _path, ...shared } = circuitInput;
 

@@ -221,6 +221,26 @@ describe("templateBreakdown", () => {
     expect(result.summary).toMatch(/heaviest: A ×1 /);
   });
 
+  test("sort self ranks the template that generates the constraints first", () => {
+    const s = (i: number) => node(`main.w.s[${i}]`, 2, 5);
+    const tree = node("main", 0, 0, [node("main.w", 1, 1, [s(0), s(1), s(2)])]);
+    const a = analysis(tree, { 0: "M", 1: "W", 2: "S" });
+    const bySelf = templateBreakdown(a, { sort: "self" });
+    expect(bySelf.rows.map((r) => r.template)).toEqual(["S", "W", "M"]);
+    expect(bySelf.rows[0]!.selfPercent).toBe(93.8);
+    expect(bySelf.sort).toBe("self");
+    expect(bySelf.summary).toBe("3 templates; most own constraints: S ×3 (93.8% of non-linear) at O0 [heuristic attribution]");
+    const byDefault = templateBreakdown(a);
+    expect(byDefault.rows[0]!.template).toBe("M");
+    expect(byDefault.sort).toBe("cumulative");
+  });
+
+  test("self sort is deterministic on ties", () => {
+    const tree = node("main", 0, 0, [node("main.b", 2, 3), node("main.a", 1, 3)]);
+    const rows = templateBreakdown(analysis(tree, { 0: "M", 1: "Zed", 2: "Alpha" }), { sort: "self" }).rows;
+    expect(rows.map((r) => r.template)).toEqual(["Alpha", "Zed", "M"]);
+  });
+
   test("rejects a topN below 1", () => {
     expect(() => templateBreakdown(analysis(node("main", 0, 1), { 0: "T" }), { topN: 0 })).toThrow(RangeError);
   });

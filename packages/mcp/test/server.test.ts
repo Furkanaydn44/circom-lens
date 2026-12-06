@@ -39,6 +39,7 @@ describe("prompts", () => {
     expect(msg.role).toBe("user");
     const body = msg.content.type === "text" ? msg.content.text : "";
     expect(body).toContain("constraint_breakdown on it twice");
+    expect(body).toContain('group_by "template" with sort_by "self"');
     expect(body).toContain("a.circom");
   });
 
@@ -139,6 +140,23 @@ describe.skipIf(!hasCircom)("constraint_breakdown", () => {
     });
     const result = r.structuredContent as { rows: { template: string; instances: number }[] };
     expect(result.rows).toContainEqual(expect.objectContaining({ template: "Mul", instances: 4 }));
+  });
+
+  test("sort_by self ranks template rows by their own non-linear constraints", async () => {
+    const r = await call(await connect(config), "constraint_breakdown", {
+      path: "circom/templates.circom",
+      group_by: "template",
+      sort_by: "self",
+    });
+    expect(r.isError).toBeFalsy();
+    const selfs = (r.structuredContent as { rows: { selfNonLinear: number }[] }).rows.map((x) => x.selfNonLinear);
+    expect(selfs).toEqual([...selfs].sort((a, b) => b - a));
+  });
+
+  test("sort_by self needs group_by template", async () => {
+    const r = await call(await connect(config), "constraint_breakdown", { path: "circom/nested.circom", sort_by: "self" });
+    expect(r.isError).toBe(true);
+    expect(text(r)).toBe('sort_by "self" needs group_by "template"');
   });
 
   test("a path outside the root is an isError result", async () => {

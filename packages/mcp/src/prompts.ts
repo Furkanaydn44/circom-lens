@@ -10,7 +10,7 @@ function userMessage(text: string): GetPromptResult {
 export function optimizeCircuitText(path: string): string {
   return [
     `Optimize the constraint cost of the Circom circuit at ${path}, using the circom-lens tools.`,
-    `1. Call constraint_breakdown on it twice: group_by "instance" and group_by "template". Non-linear constraints are the metric that matters most.`,
+    `1. Call constraint_breakdown on it twice: group_by "instance", and group_by "template" with sort_by "self" (where constraints are generated, not which wrappers contain them). Non-linear constraints are the metric that matters most.`,
     `2. Pick the one or two largest contributors and explain why they cost what they do.`,
     `3. Propose a concrete change that keeps the circuit's behaviour (same constraints on the same signals), then make it.`,
     `4. Call diff_circuits with after_path ${path} and git_ref "HEAD" (or a saved copy as before_path) to confirm the change lowered the non-linear count.`,

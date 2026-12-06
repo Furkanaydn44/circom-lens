@@ -243,6 +243,21 @@ component main = T();
     }
   });
 
+  test("--sort self ranks templates by their own constraints", async () => {
+    const r = await cli(["breakdown", TEMPLATES, "--by", "template", "--sort", "self", "--json"]);
+    expect(r.code).toBe(0);
+    const result = JSON.parse(r.stdout) as { sort: string; rows: { selfNonLinear: number }[] };
+    expect(result.sort).toBe("self");
+    const selfs = result.rows.map((x) => x.selfNonLinear);
+    expect(selfs).toEqual([...selfs].sort((a, b) => b - a));
+  });
+
+  test("--sort without --by template is a usage error", async () => {
+    const r = await cli(["breakdown", NESTED, "--sort", "self"]);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain("--sort needs --by template");
+  });
+
   test("--by template --json prints the template breakdown", async () => {
     const r = await cli(["breakdown", TEMPLATES, "--by", "template", "--json"]);
     expect(r.code).toBe(0);

@@ -95,6 +95,8 @@ export interface TemplateRow {
   nonLinear: number;
   /** nonLinear / total non-linear * 100, one decimal. */
   percent: number;
+  /** selfNonLinear / total non-linear * 100, one decimal: the share this template generates itself. */
+  selfPercent: number;
   /** Lexicographically smallest instance path. */
   example: string;
   /**
@@ -111,6 +113,8 @@ export interface TemplateBreakdownResult {
   circomVersion: string;
   totals: CircuitTotals;
   groupBy: "template";
+  /** How rows are ranked; see TemplateSort. */
+  sort: TemplateSort;
   rows: TemplateRow[];
   truncated: boolean;
   omittedRows: number;
@@ -125,6 +129,15 @@ export function templateLabel(analysis: Analysis, templateId: number | null): st
   if (templateId === null) return NO_TEMPLATE;
   return analysis.templateNames.get(templateId) ?? `template#${templateId}`;
 }
+
+/** "cumulative" counts a template's subcomponents too; "self" only the constraints it generates itself. */
+export type TemplateSort = "cumulative" | "self";
+
+const bySelf = (a: TemplateRow, b: TemplateRow): number =>
+  b.selfNonLinear - a.selfNonLinear ||
+  b.self - a.self ||
+  (a.template < b.template ? -1 : a.template > b.template ? 1 : 0) ||
+  (a.templateId ?? -1) - (b.templateId ?? -1);
 
 /** Group the component tree by template. key "id" groups by templateId; "name" merges ids with the same name. */
 export function groupTemplates(analysis: Analysis, key: "id" | "name"): TemplateRow[] {
@@ -148,6 +161,7 @@ export function groupTemplates(analysis: Analysis, key: "id" | "name"): Template
         cumulative: 0,
         nonLinear: 0,
         percent: 0,
+        selfPercent: 0,
         example: n.path,
         variants: 0,
       };
@@ -179,8 +193,10 @@ export function groupTemplates(analysis: Analysis, key: "id" | "name"): Template
   if (selfSum !== totals.constraints) {
     throw new InvariantError(`template groups add up to ${selfSum} constraints, expected ${totals.constraints}`);
   }
+  const share = (n: number) => (totals.nonLinear === 0 ? 0 : Math.round((n / totals.nonLinear) * 1000) / 10);
   for (const r of rows) {
-    r.percent = totals.nonLinear === 0 ? 0 : Math.round((r.nonLinear / totals.nonLinear) * 1000) / 10;
+    r.percent = share(r.nonLinear);
+    r.selfPercent = share(r.selfNonLinear);
   }
   return rows.sort(
     (a, b) =>
@@ -192,25 +208,41 @@ export function groupTemplates(analysis: Analysis, key: "id" | "name"): Template
 }
 
 /** Ranked, top-N view of the constraints grouped by template name, with a one-line summary. */
-export function templateBreakdown(analysis: Analysis, opts: { topN?: number } = {}): TemplateBreakdownResult {
+export function templateBreakdown(
+  analysis: Analysis,
+  opts: { topN?: number; sort?: TemplateSort } = {},
+): TemplateBreakdownResult {
   const topN = opts.topN ?? 15;
+  const sort = opts.sort ?? "cumulative";
   if (!Number.isInteger(topN) || topN < 1) throw new RangeError(`topN must be an integer >= 1, got ${topN}`);
 
   // By name: parameter variants of one template share a row (see TemplateRow.variants).
   const all = groupTemplates(analysis, "name");
+  if (sort === "self") all.sort(bySelf);
   const rows = all.slice(0, topN);
   const unnamedTemplates = all.filter((r) => r.template.startsWith("template#")).length;
 
   // main's group always holds 100%; the interesting one is the heaviest group below it. Compared by
   // name: a merged row's templateId is its smallest id, which need not be main's.
   const rootLabel = templateLabel(analysis, analysis.tree.templateId);
-  const heaviest = all.find((r) => r.template !== rootLabel && r.cumulative > 0);
   const opt = analysis.optimization;
-  let summary =
-    heaviest === undefined
-      ? `${all.length} templates; no constraints outside main's template at ${opt}`
-      : `${all.length} templates; heaviest: ${heaviest.template} ×${heaviest.instances} ` +
-        `(${heaviest.percent}% of non-linear) at ${opt}`;
+  let summary: string;
+  if (sort === "self") {
+    // Self counts do not nest, so main's template competes like any other.
+    const top = all.find((r) => r.self > 0);
+    summary =
+      top === undefined
+        ? `${all.length} templates; no constraints at ${opt}`
+        : `${all.length} templates; most own constraints: ${top.template} ×${top.instances} ` +
+          `(${top.selfPercent}% of non-linear) at ${opt}`;
+  } else {
+    const heaviest = all.find((r) => r.template !== rootLabel && r.cumulative > 0);
+    summary =
+      heaviest === undefined
+        ? `${all.length} templates; no constraints outside main's template at ${opt}`
+        : `${all.length} templates; heaviest: ${heaviest.template} ×${heaviest.instances} ` +
+          `(${heaviest.percent}% of non-linear) at ${opt}`;
+  }
   if (unnamedTemplates > 0) summary += `; ${unnamedTemplates} unnamed`;
 
   return {
@@ -220,6 +252,7 @@ export function templateBreakdown(analysis: Analysis, opts: { topN?: number } = 
     circomVersion: analysis.circomVersion,
     totals: analysis.totals,
     groupBy: "template",
+    sort,
     rows,
     truncated: all.length > rows.length,
     omittedRows: all.length - rows.length,

@@ -31,6 +31,9 @@ ${OPTIMIZATION_HELP}
   --depth N            show components down to depth N, main = 0 (default 3)
   --by instance|template
                        group by component instance (default) or by template
+  --sort cumulative|self
+                       with --by template: rank by cumulative constraints
+                       (default) or by the template's own constraints
   -l, --include DIR    add an include path for circom (repeatable)
   --json               print the result as JSON
   --html FILE          also write a self-contained HTML flamegraph
@@ -45,6 +48,7 @@ export const breakdown: Command = {
       top: { type: "string" },
       depth: { type: "string" },
       by: { type: "string" },
+      sort: { type: "string" },
       include: { type: "string", short: "l", multiple: true },
       json: { type: "boolean" },
       html: { type: "string" },
@@ -60,6 +64,11 @@ export const breakdown: Command = {
     const optimization = optimizationOf(values);
     const by = values.by ?? "instance";
     if (by !== "instance" && by !== "template") throw new UsageError(`--by must be "instance" or "template", got "${by}"`);
+    const sort = values.sort ?? "cumulative";
+    if (sort !== "cumulative" && sort !== "self") {
+      throw new UsageError(`--sort must be "cumulative" or "self", got "${sort}"`);
+    }
+    if (values.sort !== undefined && by !== "template") throw new UsageError("--sort needs --by template");
     const topN = integerOption("top", values.top, 1);
     const maxDepth = integerOption("depth", values.depth, 0);
 
@@ -70,7 +79,7 @@ export const breakdown: Command = {
     if (topN !== undefined) opts.topN = topN;
     if (by === "template") {
       // --depth does not apply to template groups.
-      const result = templateBreakdown(analysis, opts);
+      const result = templateBreakdown(analysis, { ...opts, sort });
       if (values.json) printJson(io, result);
       else io.stdout(formatTemplateTable(result));
       return 0;

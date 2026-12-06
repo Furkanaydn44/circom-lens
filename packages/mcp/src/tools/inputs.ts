@@ -1,5 +1,11 @@
 /** Input fields shared by the circuit tools (snake_case, as in CLAUDE.md §7). */
+import { CircomLensError } from "@circom-lens/core";
 import { z } from "zod";
+
+/** The arguments are individually valid but do not fit together. */
+export class ArgumentError extends CircomLensError {
+  override name = "ArgumentError";
+}
 
 export const circuitInput = {
   path: z.string().min(1).describe("circuit file, relative to the server's root"),

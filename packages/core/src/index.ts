@@ -46,6 +46,7 @@ export {
   resolveTemplateNames,
   templateBreakdown,
   type TemplateBreakdownResult,
+  type TemplateSort,
   type TemplateRow,
 } from "./templates/index.js";
 export {

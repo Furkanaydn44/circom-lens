@@ -57,7 +57,7 @@ Paths are relative to the root. Results carry a one-line summary and the same da
 | Tool | Input | Returns |
 |---|---|---|
 | `compile_circuit` | `path`, `optimization?` (`O0` default, `O1`, `O2`), `include_dirs?` | Totals: constraints, linear, non-linear, wires, public/private signals. On a compile error it returns `success: false` with circom's errors at `file:line`. |
-| `constraint_breakdown` | the same, plus `top_n?` (15), `max_depth?` (3, instance rows only), `group_by?` (`instance` \| `template`) | Components or templates ranked by non-linear constraints, with self and cumulative counts and percentages. |
+| `constraint_breakdown` | the same, plus `top_n?` (15), `max_depth?` (3, instance rows only), `group_by?` (`instance` \| `template`), `sort_by?` (`cumulative` \| `self`, template rows only) | Components or templates ranked by non-linear constraints, with self and cumulative counts and percentages. Template rows merge parameter variants (`variants`); `sort_by: "self"` ranks templates by the constraints they generate themselves, so wrappers such as `Poseidon` do not crowd out the template doing the work. |
 | `diff_circuits` | `after_path`, plus exactly one of `before_path` or `git_ref`; the same options | Total deltas, plus the components or templates that were added, removed or changed, ranked by non-linear delta. With `git_ref`, `after_path` is compared with its committed version at that ref. |
 | `estimate_costs` | `proof_system` (`groth16` \| `fflonk`; `plonk` returns an error until it is measured), `public_inputs`, `curve?` (`bn254` only) | A verifier gas range, with its formula and assumptions. |
 
@@ -65,7 +65,7 @@ Paths are relative to the root. Results carry a one-line summary and the same da
 
 | Prompt | Arguments | Workflow |
 |---|---|---|
-| `optimize-circuit` | `path` | breakdown (instance and template) → explain the largest contributors → change the circuit → `diff_circuits` against `HEAD` → report before/after |
+| `optimize-circuit` | `path` | breakdown (instance, and template ranked by self) → explain the largest contributors → change the circuit → `diff_circuits` against `HEAD` → report before/after |
 | `review-circuit-cost` | `path`, `proof_system?` | compile → template breakdown → gas estimate for the circuit's public signals → summary |
 
 ## What it does not do
