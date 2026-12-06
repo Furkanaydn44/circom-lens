@@ -175,3 +175,10 @@ Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from 
 - **It has no JavaScript and no external URLs.** The page is inline CSS plus an inline SVG, and hovering a bar shows its counts through a native SVG `<title>`. It opens offline and is safe to attach to a PR or an issue. Names come from the circuit source and are HTML-escaped.
 - **Its size is capped.** Bars narrower than 0.5 px are not drawn, nor are their descendants. At most `maxRects` bars (default 10 000) are drawn, breadth-first, so the cap drops the deepest detail first. The footer says how many components were left out.
 - **Colors** are a stable hue per template name, so all instances of one template share a color. Components without a template are grey.
+
+## 2026-12-06: Template breakdowns group by name
+
+- **Rows are template names, not template instantiations.** circom gives every parameter instantiation its own template id (`Num2Bits(252)` and `Num2Bits(253)` differ). On Semaphore that produced two `Num2Bits` rows and a count of "91 templates". In a mixer example, `MiMCSponge ×21` hid a 22nd instance in a row below the top-N. Parameters are not in `.sym`, so the rows could not be told apart anyway.
+- **`variants`** on each row says how many instantiations were merged. `templateId` is the smallest merged id. Unresolved ids stay separate rows (`template#<id>`), because their labels differ.
+- Breakdown and diff now group the same way (diff already matched templates by name).
+- The summary's "heaviest" skips main's template by name, since a merged row's id need not be main's.

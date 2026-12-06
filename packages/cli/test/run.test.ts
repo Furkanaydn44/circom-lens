@@ -201,14 +201,16 @@ describe.skipIf(!hasCircom)("breakdown", () => {
     expect(r.stdout).toMatch(/^groth16 verifier ≈ \S+ gas for \d+ public signals? \(unvalidated estimate\)$/m);
   });
 
-  test("--by template prints one row per template instantiation", async () => {
+  test("--by template prints one row per template name", async () => {
     const r = await cli(["breakdown", TEMPLATES, "--by", "template"]);
     expect(r.code).toBe(0);
     const lines = r.stdout.split("\n");
-    expect(lines[0]!.trim().split(/\s+/)).toEqual(["TEMPLATE", "INSTANCES", "NON-LINEAR", "%", "TOTAL", "SELF", "EXAMPLE"]);
+    expect(lines[0]!.trim().split(/\s+/)).toEqual(["TEMPLATE", "INSTANCES", "VARIANTS", "NON-LINEAR", "%", "TOTAL", "SELF", "EXAMPLE"]);
     const mul = lines.find((l) => l.startsWith("Mul "))!;
     expect(mul.trim().split(/\s+/)[1]).toBe("4");
-    expect(r.stdout).toMatch(/^4 templates; heaviest: /m);
+    expect(r.stdout).toMatch(/^3 templates; heaviest: /m);
+    const pick = lines.find((l) => l.startsWith("Pick "))!;
+    expect(pick.trim().split(/\s+/).slice(1, 3)).toEqual(["2", "2"]);
     expect(r.stdout).toContain("% = share of non-linear constraints.");
   });
 

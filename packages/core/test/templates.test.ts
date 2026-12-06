@@ -168,14 +168,16 @@ describe.skipIf(!hasCircom)("templateBreakdown on templates.circom", () => {
     const result = templateBreakdown(a);
     const mul = result.rows.find((r) => r.template === "Mul")!;
     expect(mul.instances).toBe(4);
-    const picks = result.rows.filter((r) => r.template === "Pick");
-    expect(picks.map((r) => [r.templateId, r.example]).sort()).toEqual([
-      [1, "main.p[0]"],
-      [2, "main.p[1]"],
-    ]);
     expect(result.rows.reduce((s, r) => s + r.self, 0)).toBe(result.totals.constraints);
     expect(result).toMatchObject({ groupBy: "template", attribution: "heuristic", optimization: "O0", unnamedTemplates: 0 });
-    expect(result.summary).toMatch(/^4 templates; heaviest: \S+ ×\d+ \([\d.]+% of non-linear\) at O0 \[heuristic attribution\]$/);
+  });
+
+  test("merges parameter variants into one row", async () => {
+    const result = templateBreakdown(await analyzeCircuit({ source: TEMPLATES }));
+    const picks = result.rows.filter((r) => r.template === "Pick");
+    expect(picks).toHaveLength(1);
+    expect(picks[0]).toMatchObject({ instances: 2, variants: 2, templateId: 1 });
+    expect(result.summary).toMatch(/^3 templates; heaviest: \S+ ×\d+ \([\d.]+% of non-linear\) at O0 \[heuristic attribution\]$/);
   });
 
   test("key 'name' merges parameter variants", async () => {
@@ -200,6 +202,23 @@ describe("templateBreakdown", () => {
   test("carries the analysis's templateNameIssues into the result", () => {
     const a = { ...analysis(node("main", 0, 1), { 0: "T" }), templateNameIssues: ["why"] };
     expect(templateBreakdown(a).templateNameIssues).toEqual(["why"]);
+  });
+
+  test("keeps different unresolved templates apart", () => {
+    const tree = node("main", 0, 1, [node("main.a", 4, 2), node("main.b", 5, 3)]);
+    const rows = templateBreakdown(analysis(tree, { 0: "T" })).rows;
+    expect(rows.filter((r) => r.template.startsWith("template#")).map((r) => [r.template, r.variants])).toEqual([
+      ["template#5", 1],
+      ["template#4", 1],
+    ]);
+  });
+
+  test("heaviest skips main's template by name", () => {
+    // Root id 3 and child id 0 are both T (two variants); the smallest merged id (0) differs from the root's.
+    const tree = node("main", 3, 0, [node("main.t", 0, 5), node("main.a", 1, 2)]);
+    const result = templateBreakdown(analysis(tree, { 3: "T", 0: "T", 1: "A" }));
+    expect(result.rows[0]).toMatchObject({ template: "T", variants: 2, templateId: 0 });
+    expect(result.summary).toMatch(/heaviest: A ×1 /);
   });
 
   test("rejects a topN below 1", () => {

@@ -97,6 +97,11 @@ export interface TemplateRow {
   percent: number;
   /** Lexicographically smallest instance path. */
   example: string;
+  /**
+   * Distinct templateIds merged into this row: circom gives each parameter instantiation
+   * (Num2Bits(252), Num2Bits(253)) its own id. 1 for "(no template)" and unresolved ids.
+   */
+  variants: number;
 }
 
 export interface TemplateBreakdownResult {
@@ -125,6 +130,7 @@ export function templateLabel(analysis: Analysis, templateId: number | null): st
 export function groupTemplates(analysis: Analysis, key: "id" | "name"): TemplateRow[] {
   const { totals } = analysis;
   const groups = new Map<string, TemplateRow>();
+  const ids = new Map<string, Set<number | null>>();
   const keyOf = (n: ComponentNode) =>
     key === "name" || n.templateId === null ? templateLabel(analysis, n.templateId) : `#${n.templateId}`;
 
@@ -143,9 +149,12 @@ export function groupTemplates(analysis: Analysis, key: "id" | "name"): Template
         nonLinear: 0,
         percent: 0,
         example: n.path,
+        variants: 0,
       };
       groups.set(k, row);
+      ids.set(k, new Set());
     }
+    ids.get(k)!.add(n.templateId);
     row.instances++;
     row.self += n.self;
     row.selfNonLinear += n.selfNonLinear;
@@ -164,6 +173,7 @@ export function groupTemplates(analysis: Analysis, key: "id" | "name"): Template
   };
   visit(analysis.tree);
 
+  for (const [k, row] of groups) row.variants = ids.get(k)!.size;
   const rows = [...groups.values()];
   const selfSum = rows.reduce((s, r) => s + r.self, 0);
   if (selfSum !== totals.constraints) {
@@ -181,18 +191,20 @@ export function groupTemplates(analysis: Analysis, key: "id" | "name"): Template
   );
 }
 
-/** Ranked, top-N view of the constraints grouped by template instantiation, with a one-line summary. */
+/** Ranked, top-N view of the constraints grouped by template name, with a one-line summary. */
 export function templateBreakdown(analysis: Analysis, opts: { topN?: number } = {}): TemplateBreakdownResult {
   const topN = opts.topN ?? 15;
   if (!Number.isInteger(topN) || topN < 1) throw new RangeError(`topN must be an integer >= 1, got ${topN}`);
 
-  const all = groupTemplates(analysis, "id");
+  // By name: parameter variants of one template share a row (see TemplateRow.variants).
+  const all = groupTemplates(analysis, "name");
   const rows = all.slice(0, topN);
-  const unnamedTemplates = all.filter((r) => r.templateId !== null && !analysis.templateNames.has(r.templateId)).length;
+  const unnamedTemplates = all.filter((r) => r.template.startsWith("template#")).length;
 
-  // main's group always holds 100%; the interesting one is the heaviest group below it.
-  const rootId = analysis.tree.templateId;
-  const heaviest = all.find((r) => r.templateId !== rootId && r.cumulative > 0);
+  // main's group always holds 100%; the interesting one is the heaviest group below it. Compared by
+  // name: a merged row's templateId is its smallest id, which need not be main's.
+  const rootLabel = templateLabel(analysis, analysis.tree.templateId);
+  const heaviest = all.find((r) => r.template !== rootLabel && r.cumulative > 0);
   const opt = analysis.optimization;
   let summary =
     heaviest === undefined

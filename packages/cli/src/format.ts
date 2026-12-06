@@ -71,14 +71,15 @@ export function formatTemplateTable(result: TemplateBreakdownResult): string {
   const cells = result.rows.map((r) => [
     r.template,
     String(r.instances),
+    String(r.variants),
     String(r.nonLinear),
     r.percent.toFixed(1),
     String(r.cumulative),
     String(r.self),
     r.example,
   ]);
-  const header = ["TEMPLATE", "INSTANCES", "NON-LINEAR", "%", "TOTAL", "SELF", "EXAMPLE"];
-  const out = [...table(header, cells, new Set([0, 6])), ""];
+  const header = ["TEMPLATE", "INSTANCES", "VARIANTS", "NON-LINEAR", "%", "TOTAL", "SELF", "EXAMPLE"];
+  const out = [...table(header, cells, new Set([0, 7])), ""];
   out.push(result.summary);
   if (result.truncated) out.push(`${result.omittedRows} more templates not shown (raise --top to see them).`);
   if (result.unnamedTemplates > 0) {
