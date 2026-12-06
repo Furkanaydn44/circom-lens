@@ -31,7 +31,7 @@
   ],
   "scripts": {
     "build": "tsup",
-    "prepack": "cp ../../LICENSE LICENSE"
+    "prepack": "npm --prefix ../.. run build && cp ../../LICENSE LICENSE"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
