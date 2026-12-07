@@ -1,0 +1,14 @@
+{
+  "name": "circom-lens-action",
+  "version": "0.0.0",
+  "private": true,
+  "description": "GitHub Action: diff Circom constraints against the pull request base and post a sticky comment.",
+  "type": "module",
+  "scripts": {
+    "build": "tsup"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

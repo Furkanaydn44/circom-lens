@@ -1,0 +1,48 @@
+name: circom-lens constraint diff
+description: Diff Circom circuit constraints against the pull request base, per template, and post one sticky PR comment.
+author: Furkan (Furkanaydn44)
+branding:
+  icon: bar-chart-2
+  color: purple
+
+inputs:
+  circuits:
+    description: Newline-separated .circom files to diff, relative to the repository root (at most 20).
+    required: true
+  include-dirs:
+    description: Newline-separated include directories for circom (like circom -l).
+    default: ""
+  optimization:
+    description: circom optimization level for both sides, O0 (default, attributes most faithfully), O1 or O2.
+    default: O0
+  group-by:
+    description: Rows per template (default) or per component instance.
+    default: template
+  top:
+    description: Changed rows shown per circuit (1-50).
+    default: "10"
+  base-ref:
+    description: Commit to compare against. Default is the pull request's base commit.
+    default: ""
+  comment:
+    description: Post or update a sticky PR comment (true/false). The report always goes to the job summary.
+    default: "true"
+  comment-id:
+    description: Set when several circom-lens steps comment on one pull request, so each keeps its own comment.
+    default: ""
+  fail-on-increase-percent:
+    description: Fail the step when any circuit's non-linear constraints grow by more than this percent. Empty never fails on growth.
+    default: ""
+  github-token:
+    description: Token used to post the comment; needs pull-requests write.
+    default: ${{ github.token }}
+
+outputs:
+  report:
+    description: The Markdown report.
+  max-non-linear-percent:
+    description: The largest non-linear constraint change across circuits, in percent; empty when nothing was compared.
+
+runs:
+  using: node24
+  main: packages/action/dist/index.js
