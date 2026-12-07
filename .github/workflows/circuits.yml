@@ -1,0 +1,42 @@
+# Runs this repository's own GitHub Action on its example circuits, so every
+# pull request shows its constraint diff (and exercises the action end to end).
+name: Circuits
+
+on:
+  pull_request:
+    paths:
+      - "examples/**"
+      - "packages/**"
+      - "action.yml"
+      - ".github/workflows/circuits.yml"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  constraints:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: examples/package-lock.json
+
+      - run: npm --prefix examples ci --ignore-scripts
+
+      # No circom install step: the action downloads the pinned circom 2.2.3 itself.
+      - uses: ./
+        with:
+          circuits: |
+            examples/mixer/withdraw-mimc.circom
+            examples/mixer/withdraw-poseidon.circom
+            examples/semaphore/main.circom
+          include-dirs: |
+            examples/node_modules
+            examples/node_modules/@semaphore-protocol/circuits/src
+            examples/node_modules/circomlib/circuits
+            examples/node_modules/@zk-kit/binary-merkle-root.circom/src

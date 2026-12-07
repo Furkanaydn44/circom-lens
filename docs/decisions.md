@@ -195,3 +195,14 @@ Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from 
 - **PLONK is supported**, since it is now measured. `UnsupportedEstimateError` stays exported for future systems.
 - **Core is bundled into `circom-lens` and `circom-lens-mcp`** with tsup and marked private. Only two packages are published, and no npm org is needed. `scripts/pack-smoke.sh` installs both tarballs into a clean project and runs them, which catches a bundle that only works inside the monorepo.
 - **CI** runs typecheck, tests and the pack smoke on Node 22 and 24, with the official circom 2.2.3 binary pinned by sha256. `CIRCOM_LENS_REQUIRE_GOLDEN=1` turns a skipped golden test into a failure, so a broken CI setup cannot pass by testing nothing.
+
+## 2026-12-07: GitHub Action
+
+- **A JavaScript action with a committed bundle.** `action.yml` runs `packages/action/dist/index.js` on `node24`; tsup inlines core and everything else. A composite action calling `npx circom-lens` would depend on an npm release and on a network install per run. CI rebuilds and fails if the committed bundle differs.
+- **No `@actions/*` packages.** Inputs (`INPUT_*`), outputs (`GITHUB_OUTPUT` heredocs), the job summary and workflow commands are a few lines each, and the comment uses `fetch` against the REST API. Workflow command messages are percent-encoded so circuit text cannot inject commands; report text is HTML-escaped.
+- **One sticky comment per `comment-id`,** found by a hidden first-line marker (`<!-- circom-lens-action[:id] -->`) that a comment must start with. Other comments, including ones that quote the marker, are never edited.
+- **Forks:** a 403/404 on writing the comment becomes a warning, not a failure; the job summary always has the report. The docs say to use `pull_request`, never `pull_request_target`, since the action compiles pull request code.
+- **Base commit:** the pull request's base SHA (or `base-ref`). In a shallow checkout the action runs `git fetch --depth=1 origin <sha>` itself. A circuit missing at the base is reported as new, not as an error.
+- **circom:** `CIRCOM_PATH`, else `circom` on `PATH`, else (Linux x64 only) the official 2.2.3 binary, checked against a pinned sha256 before it is made executable.
+- **Failure:** a circuit that cannot be analyzed fails the step; growth fails it only when `fail-on-increase-percent` is set.
+

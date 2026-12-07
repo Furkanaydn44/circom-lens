@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- GitHub Action (`uses: Furkanaydn44/circom-lens`): diffs circuits against the pull request's base and keeps one sticky comment with the per-template changes; optional failure threshold on non-linear growth.
+
 ## [0.1.0] - YYYY-MM-DD
 
 ### Added
