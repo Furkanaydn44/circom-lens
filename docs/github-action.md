@@ -40,7 +40,7 @@ A shallow checkout (the `actions/checkout` default) is fine: the action fetches 
 | `optimization` | `O0` | circom optimization level for both sides: `O0`, `O1` or `O2`. `O0` attributes constraints most faithfully. |
 | `group-by` | `template` | Rows per `template` or per component `instance`. |
 | `top` | `10` | Changed rows shown per circuit (1–50). |
-| `base-ref` | the pull request's base | Commit to compare against; needed outside `pull_request` events. |
+| `base-ref` | the pull request's base | Commit to compare against, as a SHA or `origin/<branch>`; needed outside `pull_request` events. A branch name is fetched if missing. |
 | `comment` | `true` | Post or update the pull request comment. The job summary is always written. |
 | `comment-id` | | Set when several circom-lens steps run on one pull request, so each keeps its own comment. |
 | `fail-on-increase-percent` | | Fail the step when any circuit's non-linear constraints grow by more than this percent. |
@@ -57,7 +57,10 @@ A shallow checkout (the `actions/checkout` default) is fine: the action fetches 
 
 - One line per circuit: non-linear and total constraints before → after, with the change.
 - For each changed circuit, a collapsible table of the templates (or components) that changed, ranked by their change in non-linear constraints.
-- A circuit added in the pull request shows as a new circuit. A circuit that fails to compile shows its error and fails the step.
+- A circuit added in the pull request shows as a new circuit. A circuit that fails to compile, or cannot be found, shows its error and fails the step; the other circuits are still compared.
+- Circuits inside git submodules are not supported: the base commit is not in the submodule's repository, so they show an error.
+
+The action updates only a comment it wrote itself: one that starts with its marker and whose author is the token's own account (a bot for `GITHUB_TOKEN`). If the comment cannot be posted for another reason, such as an API outage, the step warns and the report stays in the job summary.
 
 Non-linear constraints are the headline because they drive proving time and memory. Attribution of constraints to templates is a heuristic; see [attribution.md](attribution.md). The report says nothing about gas: verifier gas depends on the proof system and the number of public signals, not on the constraint count.
 

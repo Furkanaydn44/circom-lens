@@ -62,6 +62,7 @@ describe("readInputs", () => {
     ["INPUT_FAIL-ON-INCREASE-PERCENT", "-1", "fail-on-increase-percent"],
     ["INPUT_FAIL-ON-INCREASE-PERCENT", "lots", "fail-on-increase-percent"],
     ["INPUT_COMMENT-ID", "a b", "comment-id"],
+    ["INPUT_BASE-REF", "--upload-pack=touch /tmp/x", "base-ref"],
   ])("%s=%s is an InputError naming %s", (key, value, name) => {
     expect(() => readInputs({ ...base, [key]: value })).toThrow(InputError);
     expect(() => readInputs({ ...base, [key]: value })).toThrow(name);

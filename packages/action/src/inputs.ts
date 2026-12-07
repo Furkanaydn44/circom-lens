@@ -81,6 +81,8 @@ export function readInputs(env: Env): ActionInputs {
   }
 
   const baseRef = raw(env, "base-ref");
+  // A leading "-" would reach git as an option, not a ref.
+  if (baseRef.startsWith("-")) throw new InputError(`base-ref must be a commit SHA or a ref name, got "${baseRef}"`);
   return {
     circuits,
     includeDirs: list(env, "include-dirs"),

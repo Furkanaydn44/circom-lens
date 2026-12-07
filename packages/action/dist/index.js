@@ -37,7 +37,8 @@ async function appendSummary(env, markdown) {
 
 // src/run.ts
 import { execFile as execFile4 } from "child_process";
-import { dirname as dirname3, isAbsolute as isAbsolute3, relative as relative2, resolve as resolve6 } from "path";
+import { realpath as realpath4 } from "fs/promises";
+import { dirname as dirname3, isAbsolute as isAbsolute3, relative as relative2, resolve as resolve6, sep as sep4 } from "path";
 import { promisify as promisify2 } from "util";
 
 // ../core/dist/errors.js
@@ -1341,7 +1342,12 @@ async function ensureCircom(env, opts = {}) {
 var PER_PAGE = 100;
 var MAX_PAGES = 10;
 var FORK_REASON = "the token cannot write comments (a pull request from a fork?); the report is in the job summary";
-var Forbidden = class extends Error {
+var WriteRefused = class extends Error {
+  constructor(status) {
+    super(`write refused: ${status}`);
+    this.status = status;
+  }
+  status;
 };
 async function upsertComment(opts) {
   const { owner, repo, number } = opts.pr;
@@ -1358,30 +1364,41 @@ async function upsertComment(opts) {
       ...body === void 0 ? {} : { body: JSON.stringify(body) }
     });
     if (!res.ok) {
-      if (method !== "GET" && (res.status === 403 || res.status === 404)) throw new Forbidden();
+      if (method !== "GET" && (res.status === 403 || res.status === 404)) throw new WriteRefused(res.status);
       const text = (await res.text()).slice(0, 200);
       throw new Error(`GitHub API ${method} ${path} failed: ${res.status} ${text}`);
     }
     return await res.json();
   };
+  let self;
+  try {
+    self = (await call("GET", "/user")).login;
+  } catch {
+    self = null;
+  }
+  const isMine = (user) => self !== null ? user?.login === self : user?.type === "Bot";
   let existing = null;
   for (let page = 1; page <= MAX_PAGES && existing === null; page++) {
     const comments = await call(
       "GET",
       `/repos/${owner}/${repo}/issues/${number}/comments?per_page=${PER_PAGE}&page=${page}`
     );
-    existing = comments.find((c) => (c.body ?? "").startsWith(opts.marker))?.id ?? null;
+    existing = comments.find((c) => (c.body ?? "").startsWith(opts.marker) && isMine(c.user))?.id ?? null;
     if (comments.length < PER_PAGE) break;
   }
   try {
     if (existing !== null) {
-      const c2 = await call("PATCH", `/repos/${owner}/${repo}/issues/comments/${existing}`, { body: opts.body });
-      return { kind: "updated", url: c2.html_url };
+      try {
+        const c2 = await call("PATCH", `/repos/${owner}/${repo}/issues/comments/${existing}`, { body: opts.body });
+        return { kind: "updated", url: c2.html_url };
+      } catch (err) {
+        if (!(err instanceof WriteRefused && err.status === 404)) throw err;
+      }
     }
     const c = await call("POST", `/repos/${owner}/${repo}/issues/${number}/comments`, { body: opts.body });
     return { kind: "created", url: c.html_url };
   } catch (err) {
-    if (err instanceof Forbidden) return { kind: "skipped", reason: FORK_REASON };
+    if (err instanceof WriteRefused) return { kind: "skipped", reason: FORK_REASON };
     throw err;
   }
 }
@@ -1431,6 +1448,7 @@ function readInputs(env) {
     }
   }
   const baseRef = raw(env, "base-ref");
+  if (baseRef.startsWith("-")) throw new InputError(`base-ref must be a commit SHA or a ref name, got "${baseRef}"`);
   return {
     circuits,
     includeDirs: list(env, "include-dirs"),
@@ -1536,14 +1554,20 @@ var succeeds = (p) => p.then(
   () => false
 );
 async function baseCommit(workspace, ref) {
-  const verify = () => git(workspace, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`);
-  const local = await verify().catch(() => null);
-  if (local) return local;
-  const fetched = await succeeds(git(workspace, "fetch", "--no-tags", "--depth=1", "origin", ref));
-  if (fetched) {
-    const sha = await verify().catch(() => git(workspace, "rev-parse", "--verify", "FETCH_HEAD^{commit}"));
-    if (sha) return sha;
+  const verify = (r) => git(workspace, "rev-parse", "--verify", "--quiet", `${r}^{commit}`).catch(() => "");
+  for (const candidate of [ref, `origin/${ref}`]) {
+    const sha2 = await verify(candidate);
+    if (sha2) return sha2;
   }
+  const shallow = await git(workspace, "rev-parse", "--is-shallow-repository") === "true";
+  try {
+    await git(workspace, "fetch", "--no-tags", ...shallow ? ["--depth=1"] : [], "--end-of-options", "origin", ref);
+  } catch (err) {
+    const reason = String(err.stderr ?? "").trim() || err.message;
+    throw new Error(`cannot fetch the base commit ${ref}: ${reason}; use a commit SHA or origin/<branch> as base-ref, or actions/checkout with fetch-depth: 0`);
+  }
+  const sha = await verify("FETCH_HEAD");
+  if (sha) return sha;
   throw new Error(`cannot fetch the base commit ${ref}; use actions/checkout with fetch-depth: 0`);
 }
 async function run3(env, io = { log: (l) => console.log(l) }) {
@@ -1557,21 +1581,50 @@ async function run3(env, io = { log: (l) => console.log(l) }) {
   const circom = await ensureCircom(env);
   const circomEnv = { ...env, CIRCOM_PATH: circom };
   const includeDirs = inputs.includeDirs.map((d) => resolve6(workspace, d));
+  const workspaceReal = await realpath4(workspace);
+  const inside = (root, p) => {
+    const rel = relative2(root, p);
+    return !(rel === ".." || rel.startsWith(`..${sep4}`) || isAbsolute3(rel));
+  };
+  async function locate(path) {
+    const resolved = resolve6(workspace, path);
+    if (!inside(workspace, resolved)) return { error: "the path is outside the workspace" };
+    let absolute;
+    try {
+      absolute = await realpath4(resolved);
+    } catch (err) {
+      const code2 = err.code;
+      return { error: code2 === "ENOENT" || code2 === "ENOTDIR" ? "the file does not exist" : `cannot read the file (${code2})` };
+    }
+    if (!inside(workspaceReal, absolute)) return { error: "the path is outside the workspace" };
+    let top;
+    try {
+      top = await git(dirname3(absolute), "rev-parse", "--show-toplevel");
+    } catch {
+      return { error: "the file is not in a git repository" };
+    }
+    if (!await succeeds(git(top, "cat-file", "-e", `${base}^{commit}`))) {
+      return { error: "the base commit is not in the repository that contains this file (git submodules are not supported)" };
+    }
+    const inRepo = relative2(top, absolute).split(sep4).join("/");
+    try {
+      const listed = await git(top, "ls-tree", "--name-only", base, "--", inRepo);
+      return { absolute, top, isNew: listed === "" };
+    } catch (err) {
+      return { error: `git cannot read the file at the base commit: ${String(err.stderr ?? err).trim()}` };
+    }
+  }
   const reports = [];
   for (const path of inputs.circuits) {
-    const absolute = resolve6(workspace, path);
-    const rel = relative2(workspace, absolute);
-    if (rel.startsWith("..") || isAbsolute3(rel)) {
-      reports.push({ path, kind: "error", message: "the path is outside the workspace" });
+    const where = await locate(path);
+    if ("error" in where) {
+      reports.push({ path, kind: "error", message: where.error });
       continue;
     }
     try {
-      const top = await git(dirname3(absolute), "rev-parse", "--show-toplevel");
-      const inRepo = relative2(top, absolute).split("\\").join("/");
-      const existedAtBase = await succeeds(git(top, "cat-file", "-e", `${base}:${inRepo}`));
-      if (!existedAtBase) {
+      if (where.isNew) {
         const analysis = await analyzeCircuit({
-          source: absolute,
+          source: where.absolute,
           includeDirs,
           optimization: inputs.optimization,
           env: circomEnv
@@ -1580,7 +1633,7 @@ async function run3(env, io = { log: (l) => console.log(l) }) {
         continue;
       }
       const diff = await compareCircuits({
-        after: absolute,
+        after: where.absolute,
         gitRef: base,
         includeDirs,
         optimization: inputs.optimization,
@@ -1615,14 +1668,18 @@ async function run3(env, io = { log: (l) => console.log(l) }) {
     if (inputs.token === "") {
       io.log(workflowCommand("warning", "no github-token; the report is only in the job summary"));
     } else {
-      const outcome = await upsertComment({
-        apiUrl: env["GITHUB_API_URL"] || "https://api.github.com",
-        token: inputs.token,
-        pr,
-        body: markdown,
-        marker: marker(inputs.commentId)
-      });
-      io.log(outcome.kind === "skipped" ? workflowCommand("warning", outcome.reason) : `circom-lens: comment ${outcome.kind}: ${outcome.url}`);
+      try {
+        const outcome = await upsertComment({
+          apiUrl: env["GITHUB_API_URL"] || "https://api.github.com",
+          token: inputs.token,
+          pr,
+          body: markdown,
+          marker: marker(inputs.commentId)
+        });
+        io.log(outcome.kind === "skipped" ? workflowCommand("warning", outcome.reason) : `circom-lens: comment ${outcome.kind}: ${outcome.url}`);
+      } catch (err) {
+        io.log(workflowCommand("warning", `could not post the comment: ${err.message}; the report is in the job summary`));
+      }
     }
   }
   for (const p of problems) io.log(workflowCommand("error", p));

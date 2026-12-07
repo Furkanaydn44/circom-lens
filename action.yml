@@ -22,7 +22,7 @@ inputs:
     description: Changed rows shown per circuit (1-50).
     default: "10"
   base-ref:
-    description: Commit to compare against. Default is the pull request's base commit.
+    description: Commit to compare against, as a SHA or origin/<branch>. Default is the pull request's base commit.
     default: ""
   comment:
     description: Post or update a sticky PR comment (true/false). The report always goes to the job summary.

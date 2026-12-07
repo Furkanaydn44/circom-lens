@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -117,6 +117,58 @@ describe.runIf(hasCircom)("run", () => {
     });
   });
 
+  test("a missing circuit is an error report and the other circuits still run", async () => {
+    const { root, base, head } = await repo();
+    const { env } = await runnerEnv(root, base, head, { INPUT_CIRCUITS: "missing/x.circom\ncircuits/main.circom" });
+    const result = await run(env, quiet);
+    expect(result.reports[0]).toEqual({ path: "missing/x.circom", kind: "error", message: "the file does not exist" });
+    expect(result.reports[1]).toMatchObject({ kind: "diff" });
+  });
+
+  test("a circuit in a nested repository (submodule) is an error, not a new circuit", async () => {
+    const { root, base, head } = await repo();
+    await mkdir(join(root, "vendor"));
+    await git(join(root, "vendor"), "init", "-q");
+    await writeFile(join(root, "vendor", "c.circom"), circuit(2));
+    const { env } = await runnerEnv(root, base, head, { INPUT_CIRCUITS: "vendor/c.circom" });
+    const result = await run(env, quiet);
+    expect(result.reports[0]).toMatchObject({ kind: "error", message: expect.stringContaining("submodules are not supported") });
+  });
+
+  test("a directory whose name starts with two dots is inside the workspace", async () => {
+    const { root, base, head } = await repo();
+    await mkdir(join(root, "..foo"));
+    await writeFile(join(root, "..foo", "c.circom"), circuit(2));
+    const { env } = await runnerEnv(root, base, head, { INPUT_CIRCUITS: "..foo/c.circom" });
+    const result = await run(env, quiet);
+    expect(result.reports[0]).toMatchObject({ kind: "new" });
+  });
+
+  test("a symlink that leaves the workspace is outside it", async () => {
+    const { root, base, head } = await repo();
+    const elsewhere = await mkdtemp(join(tmpdir(), "circom-lens-action-elsewhere-"));
+    await writeFile(join(elsewhere, "c.circom"), circuit(2));
+    await symlink(join(elsewhere, "c.circom"), join(root, "circuits", "link.circom"));
+    const { env } = await runnerEnv(root, base, head, { INPUT_CIRCUITS: "circuits/link.circom" });
+    const result = await run(env, quiet);
+    expect(result.reports[0]).toEqual({ path: "circuits/link.circom", kind: "error", message: "the path is outside the workspace" });
+  });
+
+  test("a failing comment API is a warning; circuit errors are still reported", async () => {
+    const { root, base, head } = await repo();
+    const lines: string[] = [];
+    const { env } = await runnerEnv(root, base, head, {
+      INPUT_CIRCUITS: "../outside.circom",
+      INPUT_COMMENT: "true",
+      "INPUT_GITHUB-TOKEN": "tok",
+      GITHUB_API_URL: "http://127.0.0.1:1",
+    });
+    const result = await run(env, { log: (l) => lines.push(l) });
+    expect(result.failed).toBe(true);
+    expect(lines.some((l) => l.startsWith("::warning::could not post the comment"))).toBe(true);
+    expect(lines).toContain("::error::../outside.circom: the path is outside the workspace");
+  });
+
   test("fetches the base commit in a shallow clone", async () => {
     const { root, base, head } = await repo();
     const clone = await mkdtemp(join(tmpdir(), "circom-lens-action-clone-"));
@@ -125,6 +177,25 @@ describe.runIf(hasCircom)("run", () => {
     const { env } = await runnerEnv(clone, base, head, {});
     const result = await run(env, quiet);
     expect(result.reports[0]).toMatchObject({ kind: "diff" });
+  });
+
+  test("a branch name as base-ref resolves through origin and keeps a full clone full", async () => {
+    const { root, base, head } = await repo();
+    await git(root, "branch", "base-branch", base);
+    const clone = await mkdtemp(join(tmpdir(), "circom-lens-action-clone-"));
+    await exec("git", ["clone", "-q", `file://${root}`, clone]);
+    const { env } = await runnerEnv(clone, base, head, { "INPUT_BASE-REF": "base-branch" });
+    const result = await run(env, quiet);
+    expect(result.reports[0]).toMatchObject({ kind: "diff" });
+    expect(await git(clone, "rev-parse", "--is-shallow-repository")).toBe("false");
+  });
+
+  test("a base-ref that cannot be fetched names git's reason", async () => {
+    const { root, base, head } = await repo();
+    const clone = await mkdtemp(join(tmpdir(), "circom-lens-action-clone-"));
+    await exec("git", ["clone", "-q", `file://${root}`, clone]);
+    const { env } = await runnerEnv(clone, base, head, { "INPUT_BASE-REF": "no-such-branch" });
+    await expect(run(env, quiet)).rejects.toThrow(/cannot fetch the base commit no-such-branch: fatal: .*no-such-branch/);
   });
 
   test("without a pull request or base-ref it says what to set", async () => {
