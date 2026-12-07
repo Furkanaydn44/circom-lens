@@ -31,6 +31,33 @@ You don't need a circom install step. If `circom` is not on `PATH` (or `CIRCOM_P
 
 A shallow checkout (the `actions/checkout` default) is fine: the action fetches the base commit itself. If that fails, use `fetch-depth: 0`.
 
+## Example report
+
+This is the action's report for a change that swaps the MiMC hasher for Poseidon in [`examples/mixer`](../examples/mixer), from a local run of the action:
+
+> **circom-lens: constraint changes**
+>
+> <details><summary><code>circuits/withdraw.circom</code>: non-linear 28421 → 5360 (−23061, −81.1%); total 38247 → 16878 (−21369, −55.9%)</summary>
+>
+> | template | NL before | NL after | Δ NL | Δ total | status |
+> |---|--:|--:|--:|--:|---|
+> | MiMCSponge | 28380 | - | −28380 | −38013 | removed |
+> | MiMCFeistel | 28380 | - | −28380 | −37862 | removed |
+> | Withdraw | 28421 | 5360 | −23061 | −21369 |  |
+> | HashPair | 27720 | 5103 | −22617 | −21063 |  |
+> | MerkleProof | 26440 | 4900 | −21540 | −20060 |  |
+> | Poseidon | - | 5319 | +5319 | +16644 | added |
+> | PoseidonEx | - | 5319 | +5319 | +16579 | added |
+> | Sigma | - | 5319 | +5319 | +5319 | added |
+> | HashOne | 660 | 216 | −444 | −306 |  |
+> | MixS | - | 0 | 0 | +3703 | added |
+>
+> 3 more changed rows not shown.
+>
+> </details>
+>
+> <sub>Compared 455f2fe → 51f519d at O0. Non-linear constraints drive proving cost. Attribution of constraints to templates is heuristic. Made with [circom-lens](https://github.com/Furkanaydn44/circom-lens).</sub>
+
 ## Inputs
 
 | input | default | meaning |
