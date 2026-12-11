@@ -6,12 +6,12 @@ You need Node.js ≥ 22 and [`circom`](https://docs.circom.io/getting-started/in
 
 ## Install
 
-`circom-lens-mcp` is not on npm yet. Build it from source (`npm install && npm run build` in a clone of this repository); the server is then `packages/mcp/dist/main.js`. In the snippets below, replace `/path/to/circom-lens` with your clone. After the first release, `npx -y circom-lens-mcp` will replace `node /path/to/circom-lens/packages/mcp/dist/main.js`.
+The server is the npm package [`circom-lens-mcp`](https://www.npmjs.com/package/circom-lens-mcp); the snippets below start it with `npx`, so there is nothing to install first. To run a local build instead, use `node /path/to/circom-lens/packages/mcp/dist/main.js` as the command.
 
 **Claude Code** — run this in your circuit project:
 
 ```bash
-claude mcp add circom-lens -e CIRCOM_LENS_ROOT="$PWD" -- node /path/to/circom-lens/packages/mcp/dist/main.js
+claude mcp add circom-lens -e CIRCOM_LENS_ROOT="$PWD" -- npx -y circom-lens-mcp
 ```
 
 **Cursor** — `.cursor/mcp.json` in your project:
@@ -20,8 +20,8 @@ claude mcp add circom-lens -e CIRCOM_LENS_ROOT="$PWD" -- node /path/to/circom-le
 {
   "mcpServers": {
     "circom-lens": {
-      "command": "node",
-      "args": ["/path/to/circom-lens/packages/mcp/dist/main.js"],
+      "command": "npx",
+      "args": ["-y", "circom-lens-mcp"],
       "env": { "CIRCOM_LENS_ROOT": "${workspaceFolder}" }
     }
   }
@@ -34,8 +34,8 @@ claude mcp add circom-lens -e CIRCOM_LENS_ROOT="$PWD" -- node /path/to/circom-le
 {
   "mcpServers": {
     "circom-lens": {
-      "command": "node",
-      "args": ["/path/to/circom-lens/packages/mcp/dist/main.js"],
+      "command": "npx",
+      "args": ["-y", "circom-lens-mcp"],
       "env": { "CIRCOM_LENS_ROOT": "/absolute/path/to/your/circuits" }
     }
   }

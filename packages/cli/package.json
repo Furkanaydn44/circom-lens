@@ -24,7 +24,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "circom-lens": "./dist/main.js"
+    "circom-lens": "dist/main.js"
   },
   "files": [
     "dist"

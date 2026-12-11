@@ -1,12 +1,12 @@
 # circom-lens
 
-[![CI](https://github.com/Furkanaydn44/circom-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/Furkanaydn44/circom-lens/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![npm](https://img.shields.io/npm/v/circom-lens.svg)](https://www.npmjs.com/package/circom-lens) [![CI](https://github.com/Furkanaydn44/circom-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/Furkanaydn44/circom-lens/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **See where a Circom circuit's constraints come from, per component and per template, for AI agents (MCP) and for you (CLI).**
 
 `circom-lens` compiles your circuit, attributes every R1CS constraint to the component that created it, and gives you a ranked breakdown, a diff between two versions, and an HTML flamegraph. Its MCP server gives Claude Code, Cursor or any MCP client the same deterministic numbers, so an agent can optimize a circuit and check its own work.
 
-**Status:** early and pre-release. It works on real circuits (Semaphore, zk-kit; see below), but is not on npm yet.
+**Status:** early (0.x). It works on real circuits (Semaphore, zk-kit; see below); expect the output format to change before 1.0.
 
 <!-- demo.gif: an agent optimizing a circuit, numbers dropping. Storyboard: docs/demo.md -->
 
@@ -42,36 +42,26 @@ Every result is plain JSON plus a one-line summary, and every list is bounded, s
 
 You need Node.js ≥ 22 and [circom](https://docs.circom.io/getting-started/installation/) ≥ 2.1 on your `PATH` (or set `CIRCOM_PATH`).
 
-`npx circom-lens` arrives with the first npm release. Until then, build from source:
+In your circuit project:
 
 ```bash
-git clone https://github.com/Furkanaydn44/circom-lens.git && cd circom-lens && npm install && npm run build
+npx circom-lens breakdown circuits/main.circom -l node_modules
 ```
 
 ```bash
-alias circom-lens="node $PWD/packages/cli/dist/main.js"
-```
-
-Then, in your circuit project:
-
-```bash
-circom-lens breakdown circuits/main.circom -l node_modules
+npx circom-lens breakdown circuits/main.circom -l node_modules --by template --sort self
 ```
 
 ```bash
-circom-lens breakdown circuits/main.circom -l node_modules --by template --sort self
+npx circom-lens diff circuits/main.circom --ref HEAD -l node_modules
 ```
 
 ```bash
-circom-lens diff circuits/main.circom --ref HEAD -l node_modules
+npx circom-lens breakdown circuits/main.circom -l node_modules --html flame.html
 ```
 
 ```bash
-circom-lens breakdown circuits/main.circom -l node_modules --html flame.html
-```
-
-```bash
-circom-lens cost --system groth16 --public-inputs 3
+npx circom-lens cost --system groth16 --public-inputs 3
 ```
 
 `-l` adds an include directory, as with `circom -l`; repeat it for each one. Add `--json` for machine-readable output.
@@ -81,7 +71,7 @@ circom-lens cost --system groth16 --public-inputs 3
 For Claude Code, run this in your circuit project:
 
 ```bash
-claude mcp add circom-lens -e CIRCOM_LENS_ROOT="$PWD" -- node /path/to/circom-lens/packages/mcp/dist/main.js
+claude mcp add circom-lens -e CIRCOM_LENS_ROOT="$PWD" -- npx -y circom-lens-mcp
 ```
 
 The server exposes `compile_circuit`, `constraint_breakdown`, `diff_circuits` and `estimate_costs`, plus an `optimize-circuit` prompt (breakdown → change → diff → verify). Setup for Cursor and Claude Desktop, configuration and the full tool reference are in [docs/mcp.md](docs/mcp.md).

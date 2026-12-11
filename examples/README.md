@@ -12,11 +12,13 @@ npm install && npm run build
 npm --prefix examples install --ignore-scripts
 ```
 
-The commands below run from this `examples/` directory. Until the first npm release, `circom-lens` here means the built CLI:
+The commands below run from this `examples/` directory. `circom-lens` here is the npm CLI:
 
 ```bash
-cd examples && alias circom-lens="node ../packages/cli/dist/main.js"
+cd examples && alias circom-lens="npx circom-lens"
 ```
+
+To try your own changes to circom-lens instead, use the built CLI: `alias circom-lens="node ../packages/cli/dist/main.js"`.
 
 All numbers are at `--O0` (the default) with circom 2.2.3. Other circom versions give slightly different counts.
 
