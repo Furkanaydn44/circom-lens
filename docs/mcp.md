@@ -6,7 +6,7 @@ You need Node.js ≥ 22 and [`circom`](https://docs.circom.io/getting-started/in
 
 ## Install
 
-The server is the npm package [`circom-lens-mcp`](https://www.npmjs.com/package/circom-lens-mcp); the snippets below start it with `npx`, so there is nothing to install first. To run a local build instead, use `node /path/to/circom-lens/packages/mcp/dist/main.js` as the command.
+The server is the npm package [`circom-lens-mcp`](https://www.npmjs.com/package/circom-lens-mcp), listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.Furkanaydn44/circom-lens`; the snippets below start it with `npx`, so there is nothing to install first. To run a local build instead, use `node /path/to/circom-lens/packages/mcp/dist/main.js` as the command.
 
 **Claude Code** — run this in your circuit project:
 
