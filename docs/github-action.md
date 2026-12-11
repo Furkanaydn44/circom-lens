@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: npm ci   # if your circuits include node_modules/circomlib
-      - uses: Furkanaydn44/circom-lens@main
+      - uses: Furkanaydn44/circom-lens@v0
         with:
           circuits: |
             circuits/main.circom
@@ -25,7 +25,7 @@ jobs:
             node_modules
 ```
 
-Use `@main` until the first release tag; then pin a tag.
+`@v0` follows the latest compatible release. To pin an exact version, use a commit SHA.
 
 You don't need a circom install step. If `circom` is not on `PATH` (or `CIRCOM_PATH`), the action downloads the official circom 2.2.3 Linux x64 binary and checks it against a pinned sha256. On other runners, install circom in an earlier step.
 

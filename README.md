@@ -93,7 +93,7 @@ The server only reads files inside its root directory (`CIRCOM_LENS_ROOT`, here 
 The action compares each circuit with its version at the pull request's base and keeps one comment on the pull request up to date with what changed:
 
 ```yaml
-- uses: Furkanaydn44/circom-lens@main
+- uses: Furkanaydn44/circom-lens@v0
   with:
     circuits: circuits/main.circom
     include-dirs: node_modules
