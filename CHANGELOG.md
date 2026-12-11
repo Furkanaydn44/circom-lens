@@ -4,11 +4,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-### Added
-
-- GitHub Action (`uses: Furkanaydn44/circom-lens`): diffs circuits against the pull request's base and keeps one sticky comment with the per-template changes; optional failure threshold on non-linear growth.
-
-## [0.1.1] - YYYY-MM-DD
+## [0.1.1] - 2026-12-11
 
 ### Added
 
@@ -28,6 +24,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `circom-lens diff`: compare two circuits, or a circuit with its version at a git ref (`--ref`, submodules included).
 - `circom-lens cost`: a verifier gas range for Groth16 and FFLONK from the number of public signals.
 - `breakdown --html`: a self-contained HTML flamegraph.
+- GitHub Action, used as `@v0` (`uses: Furkanaydn44/circom-lens`): diffs circuits against the pull request's base and keeps one sticky comment with the per-template changes; optional failure threshold on non-linear growth.
 - `circom-lens-mcp`: an MCP server (stdio) with `compile_circuit`, `constraint_breakdown`, `diff_circuits` and `estimate_costs`, the `optimize-circuit` and `review-circuit-cost` prompts, file access confined to a root directory, and a circom timeout.
 - Examples and golden tests on Semaphore, zk-kit and a Tornado-style mixer.
 - PLONK verifier gas estimates.
