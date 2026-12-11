@@ -23,7 +23,7 @@ const DEFAULT_TIMEOUT_MS = 120_000;
 
 /** root = realpath(CIRCOM_LENS_ROOT ?? cwd); timeoutMs = CIRCOM_LENS_TIMEOUT_MS ?? 120000 (integer >= 1000). */
 export async function readConfig(env: Readonly<Record<string, string | undefined>>, cwd: string): Promise<ServerConfig> {
-  const rawTimeout = env["CIRCOM_LENS_TIMEOUT_MS"];
+  const rawTimeout = env.CIRCOM_LENS_TIMEOUT_MS;
   let timeoutMs = DEFAULT_TIMEOUT_MS;
   if (rawTimeout !== undefined) {
     timeoutMs = Number(rawTimeout);
@@ -31,7 +31,7 @@ export async function readConfig(env: Readonly<Record<string, string | undefined
       throw new ConfigError(`CIRCOM_LENS_TIMEOUT_MS must be an integer >= 1000, got "${rawTimeout}"`);
     }
   }
-  const rawRoot = env["CIRCOM_LENS_ROOT"];
+  const rawRoot = env.CIRCOM_LENS_ROOT;
   const wanted = resolve(cwd, rawRoot ?? ".");
   let root: string;
   try {
@@ -50,7 +50,7 @@ export async function readConfig(env: Readonly<Record<string, string | undefined
 }
 
 async function realHome(env: Readonly<Record<string, string | undefined>>): Promise<string | undefined> {
-  const home = env["HOME"] ?? homedir();
+  const home = env.HOME ?? homedir();
   try {
     return await realpath(home);
   } catch (err) {

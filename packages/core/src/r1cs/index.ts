@@ -60,9 +60,7 @@ class Cursor {
 
   private need(n: number): void {
     if (this.pos + n > this.end) {
-      throw new R1csFormatError(
-        `unexpected end of data at offset ${this.pos}: need ${n} bytes, ${this.end - this.pos} left`,
-      );
+      throw new R1csFormatError(`unexpected end of data at offset ${this.pos}: need ${n} bytes, ${this.end - this.pos} left`);
     }
   }
 

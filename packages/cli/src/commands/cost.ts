@@ -1,14 +1,14 @@
-import { compileCircuit, estimateVerifierGas, parseR1cs, type ProofSystem } from "@circom-lens/core";
+import { compileCircuit, estimateVerifierGas, type ProofSystem, parseR1cs } from "@circom-lens/core";
 
 import {
+  type Command,
+  integerOption,
   OPTIMIZATION_HELP,
   OPTIMIZATION_OPTIONS,
-  UsageError,
-  integerOption,
   optimizationOf,
   parse,
   printJson,
-  type Command,
+  UsageError,
 } from "../args.js";
 import { formatCost } from "../format.js";
 

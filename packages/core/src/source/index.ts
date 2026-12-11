@@ -29,10 +29,7 @@ const TEMPLATE_RE = new RegExp(`\\btemplate\\s+(?:(?:parallel|custom)\\s+)*(${ID
 const MAIN_RE = new RegExp(`\\bcomponent\\s+main\\b[^=;]*=\\s*(?:parallel\\s+)?(${IDENT})\\s*\\(`);
 // `name` (not a field like `m.a`), optional `[...]` groups, then a lone `=`. The identifier must sit
 // right before the `=`, which rules out `<==`, `==`, `<=`, `>=` and `!=`; `(?!=)` rules out `==`.
-const ASSIGN_RE = new RegExp(
-  `(?<![\\w$.])(${IDENT})\\s*(?:\\[[^\\]]*\\]\\s*)*=(?!=)\\s*(?:parallel\\s+)?(${IDENT})\\s*\\(`,
-  "g",
-);
+const ASSIGN_RE = new RegExp(`(?<![\\w$.])(${IDENT})\\s*(?:\\[[^\\]]*\\]\\s*)*=(?!=)\\s*(?:parallel\\s+)?(${IDENT})\\s*\\(`, "g");
 
 /** Replace comments with spaces (newlines kept) and leave string literals intact. */
 function stripComments(text: string): string {
@@ -47,7 +44,10 @@ function stripComments(text: string): string {
       out += text.slice(i, stop);
       i = stop;
     } else if (c === "/" && next === "/") {
-      while (i < text.length && text[i] !== "\n") (out += " "), i++;
+      while (i < text.length && text[i] !== "\n") {
+        out += " ";
+        i++;
+      }
     } else if (c === "/" && next === "*") {
       const end = text.indexOf("*/", i + 2);
       const stop = end < 0 ? text.length : end + 2;

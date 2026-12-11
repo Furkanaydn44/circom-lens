@@ -1,7 +1,7 @@
 /** Argument helpers and error reporting shared by every command. */
-import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
+import { type ParseArgsOptionsConfig, parseArgs } from "node:util";
 
-import { CompileError, type CircomLensError, type Optimization } from "@circom-lens/core";
+import { type CircomLensError, CompileError, type Optimization } from "@circom-lens/core";
 
 export interface Io {
   stdout(text: string): void;

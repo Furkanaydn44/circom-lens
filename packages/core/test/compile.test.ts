@@ -5,17 +5,8 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-
+import { CircomLensError, CircomNotFoundError, CompileError, compileCircuit, parseR1cs, SourceFileError } from "../src/index.js";
 import { writeSlowCircom } from "./helpers/slow-circom.js";
-
-import {
-  CircomLensError,
-  CircomNotFoundError,
-  CompileError,
-  SourceFileError,
-  compileCircuit,
-  parseR1cs,
-} from "../src/index.js";
 
 const FIXTURES = join(import.meta.dirname, "fixtures");
 const NESTED = join(FIXTURES, "circom", "nested.circom");
@@ -137,15 +128,15 @@ describe("compileCircuit I/O failures", () => {
 
   test("an unusable temp directory", async () => {
     const bin = await fakeCircom("ok", "exit 0");
-    const saved = process.env["TMPDIR"];
-    process.env["TMPDIR"] = join(dir, "missing", "deeper");
+    const saved = process.env.TMPDIR;
+    process.env.TMPDIR = join(dir, "missing", "deeper");
     try {
       const run = compileCircuit({ source: NESTED, env: { CIRCOM_PATH: bin } });
       await expect(run).rejects.toThrow(CircomLensError);
       await expect(run).rejects.toThrow(/temporary directory/);
     } finally {
-      if (saved === undefined) delete process.env["TMPDIR"];
-      else process.env["TMPDIR"] = saved;
+      if (saved === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = saved;
     }
   });
 });

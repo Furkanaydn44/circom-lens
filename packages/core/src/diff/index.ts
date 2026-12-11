@@ -2,10 +2,10 @@
 import { realpath } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 
-import { analyzeCircuit, type Analysis, type CircuitTotals } from "../breakdown/index.js";
+import { type Analysis, analyzeCircuit, type CircuitTotals } from "../breakdown/index.js";
 import type { Optimization } from "../circom/index.js";
 import { CircomLensError, CompileError, GitRefError } from "../errors.js";
-import { materializeAtRef, type Materialized } from "../git/index.js";
+import { type Materialized, materializeAtRef } from "../git/index.js";
 import { groupTemplates, parseAnonymous, templateLabel } from "../templates/index.js";
 import type { ComponentNode } from "../tree/index.js";
 
@@ -89,11 +89,11 @@ function childKeys(children: readonly ComponentNode[]): string[] {
   }
   for (const list of byTemplate.values()) {
     list.sort((a, b) => a.line - b.line || a.offset - b.offset);
-    list.forEach((x, k) => ordinal.set(x.variable, k));
+    list.forEach((x, k) => {
+      ordinal.set(x.variable, k);
+    });
   }
-  return parts.map((p) =>
-    p.anon === null ? p.segment : `${p.anon.template}#anon${ordinal.get(p.variable)!}${p.suffix}`,
-  );
+  return parts.map((p) => (p.anon === null ? p.segment : `${p.anon.template}#anon${ordinal.get(p.variable)!}${p.suffix}`));
 }
 
 function instanceEntries(tree: ComponentNode): Map<string, Entry> {
@@ -105,7 +105,9 @@ function instanceEntries(tree: ComponentNode): Map<string, Entry> {
       side: { instances: 1, self: n.self, cumulative: n.cumulative, nonLinear: n.cumulativeNonLinear },
     });
     const keys = childKeys(n.children);
-    n.children.forEach((c, i) => visit(c, `${key}.${keys[i]!}`));
+    n.children.forEach((c, i) => {
+      visit(c, `${key}.${keys[i]!}`);
+    });
   };
   visit(tree, tree.path);
   return out;
@@ -162,8 +164,7 @@ export function diffAnalyses(before: Analysis, after: Analysis, opts: DiffOption
   }
   if (before.optimization !== after.optimization) {
     throw new CircomLensError(
-      `cannot diff an ${before.optimization} analysis against an ${after.optimization} analysis; ` +
-        "compile both at the same level",
+      `cannot diff an ${before.optimization} analysis against an ${after.optimization} analysis; compile both at the same level`,
     );
   }
 
@@ -225,9 +226,7 @@ export function diffAnalyses(before: Analysis, after: Analysis, opts: DiffOption
     truncated: changed.length > rows.length,
     omittedRows: changed.length - rows.length,
     templateNameIssues:
-      groupBy === "template"
-        ? [...new Set([...before.templateNameIssues, ...after.templateNameIssues])].slice(0, 10)
-        : [],
+      groupBy === "template" ? [...new Set([...before.templateNameIssues, ...after.templateNameIssues])].slice(0, 10) : [],
   };
 }
 
@@ -271,8 +270,7 @@ export async function compareCircuits(opts: CompareOptions): Promise<DiffResult>
   try {
     // Both spellings: the scanner reports real paths, and tmpdir may itself be a symlink (macOS /var).
     const realTree = await realpath(old.tree);
-    const unmap = (text: string) =>
-      [old.tree, realTree].reduce((t, dir) => t.split(`${dir}${sep}`).join(`${opts.gitRef}:`), text);
+    const unmap = (text: string) => [old.tree, realTree].reduce((t, dir) => t.split(`${dir}${sep}`).join(`${opts.gitRef}:`), text);
     let before: Analysis;
     try {
       // Compile the real path: for a committed symlink, circom would look up includes next to the link,

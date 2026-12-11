@@ -32,8 +32,7 @@ async function tempDir(): Promise<string> {
 async function repo(files: Record<string, string>): Promise<string> {
   const root = join(await tempDir(), "repo with space İ");
   await mkdir(root);
-  const git = (...args: string[]) =>
-    exec("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args]);
+  const git = (...args: string[]) => exec("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args]);
   await git("init", "-q");
   for (const [rel, content] of Object.entries(files)) {
     await mkdir(join(root, rel, ".."), { recursive: true });
@@ -60,9 +59,7 @@ describe.skipIf(!hasGit)("materializeAtRef", () => {
   test("rejects a ref starting with '-'", async () => {
     const root = await repo({ "c.circom": "v1" });
     const out = join(await tempDir(), "x");
-    await expect(materializeAtRef({ source: join(root, "c.circom"), ref: `--output=${out}` })).rejects.toThrow(
-      GitRefError,
-    );
+    await expect(materializeAtRef({ source: join(root, "c.circom"), ref: `--output=${out}` })).rejects.toThrow(GitRefError);
     expect(existsSync(out)).toBe(false);
   });
 
@@ -73,17 +70,13 @@ describe.skipIf(!hasGit)("materializeAtRef", () => {
 
   test("an unknown ref is a GitRefError", async () => {
     const root = await repo({ "c.circom": "v1" });
-    await expect(materializeAtRef({ source: join(root, "c.circom"), ref: "nope" })).rejects.toThrow(
-      'unknown git ref "nope"',
-    );
+    await expect(materializeAtRef({ source: join(root, "c.circom"), ref: "nope" })).rejects.toThrow('unknown git ref "nope"');
   });
 
   test("a file missing at the ref is a GitRefError", async () => {
     const root = await repo({ "c.circom": "v1" });
     await writeFile(join(root, "new.circom"), "v1");
-    await expect(materializeAtRef({ source: join(root, "new.circom"), ref: "HEAD" })).rejects.toThrow(
-      "new.circom does not exist at HEAD",
-    );
+    await expect(materializeAtRef({ source: join(root, "new.circom"), ref: "HEAD" })).rejects.toThrow("new.circom does not exist at HEAD");
   });
 
   test("a file outside any git repository is a GitRefError", async () => {

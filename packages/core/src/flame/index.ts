@@ -5,7 +5,7 @@
  */
 import { basename } from "node:path";
 
-import { constraintBreakdown, type Analysis } from "../breakdown/index.js";
+import { type Analysis, constraintBreakdown } from "../breakdown/index.js";
 import { NO_TEMPLATE, templateLabel } from "../templates/index.js";
 import type { ComponentNode } from "../tree/index.js";
 
@@ -99,8 +99,7 @@ export function renderFlamegraph(analysis: Analysis, opts: FlamegraphOptions = {
   const height = (maxDepth + 1) * ROW;
   const summary = constraintBreakdown(analysis).summary;
   const name = basename(analysis.source);
-  const footer =
-    hidden === 0 ? "" : `<p>${hidden} components too small or beyond the ${maxRects} limit are not drawn.</p>`;
+  const footer = hidden === 0 ? "" : `<p>${hidden} components too small or beyond the ${maxRects} limit are not drawn.</p>`;
   return `<!doctype html>
 <html lang="en">
 <head>

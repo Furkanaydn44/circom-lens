@@ -3,8 +3,8 @@ import { resolve } from "node:path";
 
 import { attributeConstraints, buildComponentIndex } from "../attribute/index.js";
 import type { Diagnostic } from "../circom/diagnostics.js";
+import { type CompileOptions, compileCircuit, type Optimization } from "../circom/index.js";
 import { CompileError } from "../errors.js";
-import { compileCircuit, type CompileOptions, type Optimization } from "../circom/index.js";
 import { parseR1cs, type R1cs } from "../r1cs/index.js";
 import { scanSource } from "../source/index.js";
 import { checkSymMatchesR1cs, parseSym } from "../sym/index.js";
@@ -108,7 +108,7 @@ export interface CompileReport {
  */
 export async function compileReport(opts: CompileOptions): Promise<CompileReport> {
   const optimization = opts.optimization ?? "O0";
-  let compiled;
+  let compiled: Awaited<ReturnType<typeof compileCircuit>>;
   try {
     compiled = await compileCircuit(opts);
   } catch (err) {
@@ -193,8 +193,7 @@ export function constraintBreakdown(analysis: Analysis, opts: BreakdownOptions =
   const { totals } = analysis;
   const all = flatten(analysis.tree);
   const eligible = all.filter((n) => n.depth <= maxDepth).sort(byRank);
-  const percent = (nonLinear: number) =>
-    totals.nonLinear === 0 ? 0 : Math.round((nonLinear / totals.nonLinear) * 1000) / 10;
+  const percent = (nonLinear: number) => (totals.nonLinear === 0 ? 0 : Math.round((nonLinear / totals.nonLinear) * 1000) / 10);
   const rows = eligible.slice(0, topN).map((n) => ({
     path: n.path,
     depth: n.depth,

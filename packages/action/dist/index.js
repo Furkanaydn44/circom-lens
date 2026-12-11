@@ -2,8 +2,8 @@
 import { randomBytes } from "crypto";
 import { appendFile, readFile } from "fs/promises";
 async function readPullRequest(env) {
-  const name = env["GITHUB_EVENT_NAME"];
-  const path = env["GITHUB_EVENT_PATH"];
+  const name = env.GITHUB_EVENT_NAME;
+  const path = env.GITHUB_EVENT_PATH;
   if (name !== "pull_request" && name !== "pull_request_target" || path === void 0) return null;
   const event = JSON.parse(await readFile(path, "utf8"));
   const pr = event.pull_request;
@@ -17,7 +17,7 @@ function workflowCommand(kind, message) {
   return `::${kind}::${encoded}`;
 }
 async function setOutput(env, name, value) {
-  const file = env["GITHUB_OUTPUT"];
+  const file = env.GITHUB_OUTPUT;
   if (file === void 0 || file === "") return;
   let delimiter;
   do
@@ -29,7 +29,7 @@ ${delimiter}
 `);
 }
 async function appendSummary(env, markdown) {
-  const file = env["GITHUB_STEP_SUMMARY"];
+  const file = env.GITHUB_STEP_SUMMARY;
   if (file === void 0 || file === "") return;
   await appendFile(file, `${markdown}
 `);
@@ -40,6 +40,135 @@ import { execFile as execFile4 } from "child_process";
 import { realpath as realpath4 } from "fs/promises";
 import { dirname as dirname3, isAbsolute as isAbsolute3, relative as relative2, resolve as resolve6, sep as sep4 } from "path";
 import { promisify as promisify2 } from "util";
+
+// ../core/dist/attribute/index.js
+var ROOT = "main";
+function splitPath(name) {
+  return name.split(".");
+}
+function parentPath(path) {
+  const dot = path.lastIndexOf(".");
+  return dot < 0 ? ROOT : path.slice(0, dot);
+}
+function properPrefixes(path) {
+  const out = [];
+  for (let dot = path.lastIndexOf("."); dot > 0; dot = path.lastIndexOf(".", dot - 1)) {
+    out.push(path.slice(0, dot));
+  }
+  return out;
+}
+function templateIds(candidates) {
+  const ids = new Map(candidates);
+  const implied = /* @__PURE__ */ new Map();
+  for (const [path, id] of candidates) {
+    for (const prefix of properPrefixes(path)) {
+      if (!candidates.has(prefix))
+        implied.set(prefix, Math.max(implied.get(prefix) ?? id, id));
+    }
+  }
+  if (!candidates.has(ROOT) && !implied.has(ROOT) && candidates.size > 0) {
+    implied.set(ROOT, Math.max(...candidates.values()));
+  }
+  for (const [path, id] of implied)
+    ids.set(path, id);
+  return ids;
+}
+function resolveInstances(ids) {
+  const resolved = /* @__PURE__ */ new Map();
+  for (const [path, id] of ids) {
+    const owners = properPrefixes(path).filter((p) => ids.get(p) === id);
+    resolved.set(path, owners.at(-1) ?? path);
+  }
+  return resolved;
+}
+function buildComponentIndex(entries) {
+  const candidates = /* @__PURE__ */ new Map();
+  for (const e of entries) {
+    const path = parentPath(e.name);
+    if (!candidates.has(path))
+      candidates.set(path, e.componentId);
+  }
+  const ids = templateIds(candidates);
+  const resolved = resolveInstances(ids);
+  const instances = /* @__PURE__ */ new Map();
+  for (const [path, instance] of resolved) {
+    if (path === instance)
+      instances.set(path, { templateId: ids.get(path) });
+  }
+  const sorted = new Map([...instances].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
+  const owners = [];
+  for (const e of entries) {
+    if (e.wireId !== null)
+      owners[e.wireId] = resolved.get(parentPath(e.name));
+  }
+  return {
+    instances: sorted,
+    ownerOfWire: (wire) => wire === 0 ? void 0 : owners[wire]
+  };
+}
+var PathTree = class {
+  ids = /* @__PURE__ */ new Map();
+  paths = [];
+  parent = [];
+  depth = [];
+  constructor() {
+    this.intern(ROOT);
+  }
+  intern(path) {
+    const known = this.ids.get(path);
+    if (known !== void 0)
+      return known;
+    const parent = path === ROOT ? -1 : this.intern(parentPath(path));
+    const id = this.paths.length;
+    this.ids.set(path, id);
+    this.paths.push(path);
+    this.parent.push(parent);
+    this.depth.push(parent < 0 ? 0 : this.depth[parent] + 1);
+    return id;
+  }
+  lca(a, b) {
+    while (this.depth[a] > this.depth[b])
+      a = this.parent[a];
+    while (this.depth[b] > this.depth[a])
+      b = this.parent[b];
+    while (a !== b) {
+      a = this.parent[a];
+      b = this.parent[b];
+    }
+    return a;
+  }
+};
+function attributeConstraints(r1cs, index) {
+  const tree = new PathTree();
+  const wireNode = new Int32Array(r1cs.header.nWires).fill(-1);
+  for (let w = 1; w < r1cs.header.nWires; w++) {
+    const owner = index.ownerOfWire(w);
+    if (owner !== void 0)
+      wireNode[w] = tree.intern(owner);
+  }
+  const owners = new Array(r1cs.header.nConstraints);
+  for (let i = 0; i < r1cs.header.nConstraints; i++) {
+    let node = -1;
+    for (const lc of ["a", "b", "c"]) {
+      for (const w of r1cs.wires(i, lc)) {
+        const n = wireNode[w];
+        if (n >= 0)
+          node = node < 0 ? n : tree.lca(node, n);
+      }
+    }
+    owners[i] = node < 0 ? ROOT : tree.paths[node];
+  }
+  return owners;
+}
+
+// ../core/dist/breakdown/index.js
+import { resolve as resolve3 } from "path";
+
+// ../core/dist/circom/index.js
+import { execFile } from "child_process";
+import { mkdtemp, readFile as readFile2, rm, stat } from "fs/promises";
+import { tmpdir } from "os";
+import { basename, extname, join, resolve } from "path";
 
 // ../core/dist/errors.js
 var CircomLensError = class extends Error {
@@ -74,6 +203,153 @@ var InvariantError = class extends CircomLensError {
 var GitRefError = class extends CircomLensError {
   name = "GitRefError";
 };
+
+// ../core/dist/circom/diagnostics.js
+var ANSI = /\x1b\[[0-9;]*m/g;
+var HEADER = /^(error|warning)(?:\[([A-Za-z0-9]+)\])?:\s*(.*)$/;
+var LOCATION = /┌─\s*"?([^"]+?)"?:(\d+):(\d+)\s*$/;
+var NOTE = /^\s*=\s+(.*)$/;
+function parseCircomDiagnostics(output) {
+  const diagnostics = [];
+  let current;
+  for (const raw2 of output.replace(ANSI, "").split(/\r?\n/)) {
+    const header = HEADER.exec(raw2);
+    if (header) {
+      current = {
+        severity: header[1],
+        code: header[2] ?? null,
+        message: header[3].trim(),
+        file: null,
+        line: null,
+        column: null
+      };
+      diagnostics.push(current);
+      continue;
+    }
+    if (current === void 0)
+      continue;
+    const location = LOCATION.exec(raw2);
+    if (location && current.file === null) {
+      current.file = location[1];
+      current.line = Number(location[2]);
+      current.column = Number(location[3]);
+      continue;
+    }
+    const note = NOTE.exec(raw2);
+    if (note)
+      current.message += `; ${note[1].trim()}`;
+  }
+  return diagnostics;
+}
+
+// ../core/dist/circom/index.js
+var INSTALL_URL = "https://docs.circom.io/getting-started/installation/";
+var MIN_VERSION = [2, 1, 0];
+var MAX_OUTPUT = 64 * 1024 * 1024;
+function run(bin, args, timeoutMs) {
+  const options = { maxBuffer: MAX_OUTPUT, encoding: "utf8", killSignal: "SIGKILL", timeout: timeoutMs ?? 0 };
+  return new Promise((resolvePromise, reject) => {
+    execFile(bin, args, options, (err, stdout, stderr) => {
+      const output = `${stdout}
+${stderr}`;
+      if (err === null)
+        return resolvePromise({ exitCode: 0, output });
+      if (timeoutMs !== void 0 && err.killed) {
+        return reject(new CompileError(`circom did not finish within ${timeoutMs} ms and was stopped`, []));
+      }
+      if (typeof err.code === "number")
+        return resolvePromise({ exitCode: err.code, output });
+      if (err.code === "ENOENT" || err.code === "EACCES") {
+        return reject(new CircomNotFoundError(`circom was not found or is not executable (tried "${bin}"). Install circom >= ${MIN_VERSION.join(".")} (${INSTALL_URL}) or set CIRCOM_PATH to the circom binary.`));
+      }
+      if (err.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
+        return reject(new CompileError(`circom wrote more than ${MAX_OUTPUT / 1024 / 1024} MiB of output; aborted`, []));
+      }
+      if (err.signal)
+        return resolvePromise({ exitCode: -1, output: `${output}
+circom was terminated by ${err.signal}` });
+      reject(err);
+    });
+  });
+}
+async function circomVersion(bin, timeoutMs) {
+  const { output } = await run(bin, ["--version"], timeoutMs);
+  const match = /circom compiler (\d+)\.(\d+)\.(\d+)/.exec(output);
+  if (!match)
+    throw new CircomVersionError(`could not read the circom version from "${bin} --version"`);
+  const version = [Number(match[1]), Number(match[2]), Number(match[3])];
+  for (let i = 0; i < 3; i++) {
+    if (version[i] > MIN_VERSION[i])
+      break;
+    if (version[i] < MIN_VERSION[i]) {
+      throw new CircomVersionError(`circom ${version.join(".")} is too old; circom-lens needs >= ${MIN_VERSION.join(".")} (${INSTALL_URL})`);
+    }
+  }
+  return version.join(".");
+}
+function describeFailure(source, diagnostics) {
+  const first = diagnostics.find((d) => d.severity === "error");
+  if (first === void 0)
+    return `circom failed to compile ${source}`;
+  const where = first.file === null ? "" : ` (${first.file}:${first.line}:${first.column})`;
+  return `circom failed to compile ${source}: ${first.message}${where}`;
+}
+function errorMessage(err) {
+  return err instanceof Error ? err.message : String(err);
+}
+async function makeOutDir() {
+  try {
+    return await mkdtemp(join(tmpdir(), "circom-lens-"));
+  } catch (err) {
+    throw new CircomLensError(`could not create a temporary directory in ${tmpdir()}: ${errorMessage(err)}`);
+  }
+}
+async function readOutput(path) {
+  try {
+    return await readFile2(path);
+  } catch (err) {
+    if (err.code !== "ENOENT")
+      throw err;
+    throw new CompileError(`circom exited successfully but did not write ${basename(path)}`, []);
+  }
+}
+async function compileCircuit(opts) {
+  const env = opts.env ?? process.env;
+  const bin = env.CIRCOM_PATH || "circom";
+  const optimization = opts.optimization ?? "O0";
+  const source = resolve(opts.source);
+  const { timeoutMs } = opts;
+  if (timeoutMs !== void 0 && (!Number.isInteger(timeoutMs) || timeoutMs < 1)) {
+    throw new RangeError(`timeoutMs must be a positive integer, got ${timeoutMs}`);
+  }
+  const info = await stat(source).catch(() => void 0);
+  if (info === void 0 || !info.isFile())
+    throw new SourceFileError(`no such circuit file: ${source}`);
+  const version = await circomVersion(bin, timeoutMs);
+  const outDir = await makeOutDir();
+  try {
+    const args = [source, "--r1cs", "--sym", `--${optimization}`, "-o", outDir];
+    for (const dir of opts.includeDirs ?? [])
+      args.push("-l", resolve(dir));
+    const { exitCode, output } = await run(bin, args, timeoutMs);
+    const diagnostics = parseCircomDiagnostics(output);
+    if (exitCode !== 0) {
+      const errors = diagnostics.filter((d) => d.severity === "error");
+      const reported = errors.length > 0 ? errors : [{ severity: "error", code: null, message: output.trim().slice(-2e3), file: null, line: null, column: null }];
+      throw new CompileError(describeFailure(source, reported), reported);
+    }
+    const stem = basename(source, extname(source));
+    return {
+      r1cs: await readOutput(join(outDir, `${stem}.r1cs`)),
+      sym: (await readOutput(join(outDir, `${stem}.sym`))).toString("utf8"),
+      circomVersion: version,
+      optimization,
+      warnings: diagnostics.filter((d) => d.severity === "warning")
+    };
+  } finally {
+    await rm(outDir, { recursive: true, force: true });
+  }
+}
 
 // ../core/dist/r1cs/index.js
 var MAGIC = [114, 49, 99, 115];
@@ -262,393 +538,6 @@ function parseR1cs(bytes) {
   return new ParsedR1cs(header, store, labels);
 }
 
-// ../core/dist/sym/index.js
-var INTEGER = /^-?\d+$/;
-function parseId(raw2, lineNo) {
-  const value = Number(raw2);
-  if (!INTEGER.test(raw2) || !Number.isSafeInteger(value)) {
-    throw new SymFormatError(`line ${lineNo}: id field "${raw2}" is not an integer`);
-  }
-  return value;
-}
-function parseSym(text) {
-  const entries = [];
-  const seenLabels = /* @__PURE__ */ new Set();
-  const lines = text.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    const lineNo = i + 1;
-    const line = lines[i].replace(/\r$/, "");
-    if (line.trim() === "")
-      continue;
-    const first = line.indexOf(",");
-    const second = line.indexOf(",", first + 1);
-    const third = line.indexOf(",", second + 1);
-    if (first < 0 || second < 0 || third < 0) {
-      throw new SymFormatError(`line ${lineNo}: expected 4 comma-separated fields`);
-    }
-    const labelId = parseId(line.slice(0, first), lineNo);
-    const wireId = parseId(line.slice(first + 1, second), lineNo);
-    const componentId = parseId(line.slice(second + 1, third), lineNo);
-    const name = line.slice(third + 1).trim();
-    if (labelId < 0 || componentId < 0 || wireId < -1 || name === "") {
-      throw new SymFormatError(`line ${lineNo}: invalid field value`);
-    }
-    if (seenLabels.has(labelId)) {
-      throw new SymFormatError(`line ${lineNo}: duplicate label id ${labelId}`);
-    }
-    seenLabels.add(labelId);
-    entries.push({ labelId, wireId: wireId === -1 ? null : wireId, componentId, name });
-  }
-  return entries;
-}
-function checkSymMatchesR1cs(r1cs, entries) {
-  const { nLabels, nWires } = r1cs.header;
-  const named = new Uint8Array(nWires);
-  for (const entry of entries) {
-    if (entry.labelId >= nLabels) {
-      throw new SymFormatError(`${entry.name}: label ${entry.labelId} >= nLabels (${nLabels})`);
-    }
-    if (entry.wireId === null)
-      continue;
-    if (entry.wireId >= nWires) {
-      throw new SymFormatError(`${entry.name}: wire ${entry.wireId} >= nWires (${nWires})`);
-    }
-    const expected = r1cs.labelOf(entry.wireId);
-    if (expected !== entry.labelId) {
-      throw new SymFormatError(`${entry.name}: wire ${entry.wireId} has label ${expected} in r1cs, ${entry.labelId} in .sym`);
-    }
-    named[entry.wireId] = 1;
-  }
-  const unnamed = [];
-  for (let w = 1; w < nWires; w++)
-    if (named[w] === 0)
-      unnamed.push(w);
-  if (unnamed.length > 0) {
-    const shown = unnamed.slice(0, 10).join(", ");
-    const more = unnamed.length > 10 ? ` and ${unnamed.length - 10} more` : "";
-    throw new SymFormatError(`wires without a name: ${shown}${more}`);
-  }
-}
-
-// ../core/dist/attribute/index.js
-var ROOT = "main";
-function splitPath(name) {
-  return name.split(".");
-}
-function parentPath(path) {
-  const dot = path.lastIndexOf(".");
-  return dot < 0 ? ROOT : path.slice(0, dot);
-}
-function properPrefixes(path) {
-  const out = [];
-  for (let dot = path.lastIndexOf("."); dot > 0; dot = path.lastIndexOf(".", dot - 1)) {
-    out.push(path.slice(0, dot));
-  }
-  return out;
-}
-function templateIds(candidates) {
-  const ids = new Map(candidates);
-  const implied = /* @__PURE__ */ new Map();
-  for (const [path, id] of candidates) {
-    for (const prefix of properPrefixes(path)) {
-      if (!candidates.has(prefix))
-        implied.set(prefix, Math.max(implied.get(prefix) ?? id, id));
-    }
-  }
-  if (!candidates.has(ROOT) && !implied.has(ROOT) && candidates.size > 0) {
-    implied.set(ROOT, Math.max(...candidates.values()));
-  }
-  for (const [path, id] of implied)
-    ids.set(path, id);
-  return ids;
-}
-function resolveInstances(ids) {
-  const resolved = /* @__PURE__ */ new Map();
-  for (const [path, id] of ids) {
-    const owners = properPrefixes(path).filter((p) => ids.get(p) === id);
-    resolved.set(path, owners.at(-1) ?? path);
-  }
-  return resolved;
-}
-function buildComponentIndex(entries) {
-  const candidates = /* @__PURE__ */ new Map();
-  for (const e of entries) {
-    const path = parentPath(e.name);
-    if (!candidates.has(path))
-      candidates.set(path, e.componentId);
-  }
-  const ids = templateIds(candidates);
-  const resolved = resolveInstances(ids);
-  const instances = /* @__PURE__ */ new Map();
-  for (const [path, instance] of resolved) {
-    if (path === instance)
-      instances.set(path, { templateId: ids.get(path) });
-  }
-  const sorted = new Map([...instances].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
-  const owners = [];
-  for (const e of entries) {
-    if (e.wireId !== null)
-      owners[e.wireId] = resolved.get(parentPath(e.name));
-  }
-  return {
-    instances: sorted,
-    ownerOfWire: (wire) => wire === 0 ? void 0 : owners[wire]
-  };
-}
-var PathTree = class {
-  ids = /* @__PURE__ */ new Map();
-  paths = [];
-  parent = [];
-  depth = [];
-  constructor() {
-    this.intern(ROOT);
-  }
-  intern(path) {
-    const known = this.ids.get(path);
-    if (known !== void 0)
-      return known;
-    const parent = path === ROOT ? -1 : this.intern(parentPath(path));
-    const id = this.paths.length;
-    this.ids.set(path, id);
-    this.paths.push(path);
-    this.parent.push(parent);
-    this.depth.push(parent < 0 ? 0 : this.depth[parent] + 1);
-    return id;
-  }
-  lca(a, b) {
-    while (this.depth[a] > this.depth[b])
-      a = this.parent[a];
-    while (this.depth[b] > this.depth[a])
-      b = this.parent[b];
-    while (a !== b) {
-      a = this.parent[a];
-      b = this.parent[b];
-    }
-    return a;
-  }
-};
-function attributeConstraints(r1cs, index) {
-  const tree = new PathTree();
-  const wireNode = new Int32Array(r1cs.header.nWires).fill(-1);
-  for (let w = 1; w < r1cs.header.nWires; w++) {
-    const owner = index.ownerOfWire(w);
-    if (owner !== void 0)
-      wireNode[w] = tree.intern(owner);
-  }
-  const owners = new Array(r1cs.header.nConstraints);
-  for (let i = 0; i < r1cs.header.nConstraints; i++) {
-    let node = -1;
-    for (const lc of ["a", "b", "c"]) {
-      for (const w of r1cs.wires(i, lc)) {
-        const n = wireNode[w];
-        if (n >= 0)
-          node = node < 0 ? n : tree.lca(node, n);
-      }
-    }
-    owners[i] = node < 0 ? ROOT : tree.paths[node];
-  }
-  return owners;
-}
-
-// ../core/dist/tree/index.js
-function newNode(path, depth, templateId) {
-  return { path, depth, templateId, self: 0, selfNonLinear: 0, cumulative: 0, cumulativeNonLinear: 0, children: [] };
-}
-function fold(node) {
-  node.cumulative = node.self;
-  node.cumulativeNonLinear = node.selfNonLinear;
-  for (const child of node.children) {
-    fold(child);
-    node.cumulative += child.cumulative;
-    node.cumulativeNonLinear += child.cumulativeNonLinear;
-  }
-  node.children.sort((a, b) => b.cumulative - a.cumulative || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-}
-function buildTree(r1cs, index, owners) {
-  const { nConstraints } = r1cs.header;
-  if (owners.length !== nConstraints) {
-    throw new InvariantError(`attribution covers ${owners.length} of ${nConstraints} constraints`);
-  }
-  const root = newNode(ROOT, 0, index.instances.get(ROOT)?.templateId ?? null);
-  const nodes = /* @__PURE__ */ new Map([[ROOT, root]]);
-  const ensure = (path) => {
-    const known = nodes.get(path);
-    if (known !== void 0)
-      return known;
-    const parent = ensure(parentPath(path));
-    const node = newNode(path, parent.depth + 1, index.instances.get(path)?.templateId ?? null);
-    nodes.set(path, node);
-    parent.children.push(node);
-    return node;
-  };
-  for (const path of index.instances.keys())
-    ensure(path);
-  for (let i = 0; i < nConstraints; i++) {
-    const node = ensure(owners[i]);
-    node.self++;
-    if (!r1cs.isLinear(i))
-      node.selfNonLinear++;
-  }
-  fold(root);
-  if (root.cumulative !== nConstraints) {
-    throw new InvariantError(`component counts add up to ${root.cumulative}, expected ${nConstraints}`);
-  }
-  return root;
-}
-
-// ../core/dist/circom/index.js
-import { execFile } from "child_process";
-import { mkdtemp, readFile as readFile2, rm, stat } from "fs/promises";
-import { tmpdir } from "os";
-import { basename, extname, join, resolve } from "path";
-
-// ../core/dist/circom/diagnostics.js
-var ANSI = /\x1b\[[0-9;]*m/g;
-var HEADER = /^(error|warning)(?:\[([A-Za-z0-9]+)\])?:\s*(.*)$/;
-var LOCATION = /┌─\s*"?([^"]+?)"?:(\d+):(\d+)\s*$/;
-var NOTE = /^\s*=\s+(.*)$/;
-function parseCircomDiagnostics(output) {
-  const diagnostics = [];
-  let current;
-  for (const raw2 of output.replace(ANSI, "").split(/\r?\n/)) {
-    const header = HEADER.exec(raw2);
-    if (header) {
-      current = {
-        severity: header[1],
-        code: header[2] ?? null,
-        message: header[3].trim(),
-        file: null,
-        line: null,
-        column: null
-      };
-      diagnostics.push(current);
-      continue;
-    }
-    if (current === void 0)
-      continue;
-    const location = LOCATION.exec(raw2);
-    if (location && current.file === null) {
-      current.file = location[1];
-      current.line = Number(location[2]);
-      current.column = Number(location[3]);
-      continue;
-    }
-    const note = NOTE.exec(raw2);
-    if (note)
-      current.message += `; ${note[1].trim()}`;
-  }
-  return diagnostics;
-}
-
-// ../core/dist/circom/index.js
-var INSTALL_URL = "https://docs.circom.io/getting-started/installation/";
-var MIN_VERSION = [2, 1, 0];
-var MAX_OUTPUT = 64 * 1024 * 1024;
-function run(bin, args, timeoutMs) {
-  const options = { maxBuffer: MAX_OUTPUT, encoding: "utf8", killSignal: "SIGKILL", timeout: timeoutMs ?? 0 };
-  return new Promise((resolvePromise, reject) => {
-    execFile(bin, args, options, (err, stdout, stderr) => {
-      const output = `${stdout}
-${stderr}`;
-      if (err === null)
-        return resolvePromise({ exitCode: 0, output });
-      if (timeoutMs !== void 0 && err.killed) {
-        return reject(new CompileError(`circom did not finish within ${timeoutMs} ms and was stopped`, []));
-      }
-      if (typeof err.code === "number")
-        return resolvePromise({ exitCode: err.code, output });
-      if (err.code === "ENOENT" || err.code === "EACCES") {
-        return reject(new CircomNotFoundError(`circom was not found or is not executable (tried "${bin}"). Install circom >= ${MIN_VERSION.join(".")} (${INSTALL_URL}) or set CIRCOM_PATH to the circom binary.`));
-      }
-      if (err.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
-        return reject(new CompileError(`circom wrote more than ${MAX_OUTPUT / 1024 / 1024} MiB of output; aborted`, []));
-      }
-      if (err.signal)
-        return resolvePromise({ exitCode: -1, output: `${output}
-circom was terminated by ${err.signal}` });
-      reject(err);
-    });
-  });
-}
-async function circomVersion(bin, timeoutMs) {
-  const { output } = await run(bin, ["--version"], timeoutMs);
-  const match = /circom compiler (\d+)\.(\d+)\.(\d+)/.exec(output);
-  if (!match)
-    throw new CircomVersionError(`could not read the circom version from "${bin} --version"`);
-  const version = [Number(match[1]), Number(match[2]), Number(match[3])];
-  for (let i = 0; i < 3; i++) {
-    if (version[i] > MIN_VERSION[i])
-      break;
-    if (version[i] < MIN_VERSION[i]) {
-      throw new CircomVersionError(`circom ${version.join(".")} is too old; circom-lens needs >= ${MIN_VERSION.join(".")} (${INSTALL_URL})`);
-    }
-  }
-  return version.join(".");
-}
-function describeFailure(source, diagnostics) {
-  const first = diagnostics.find((d) => d.severity === "error");
-  if (first === void 0)
-    return `circom failed to compile ${source}`;
-  const where = first.file === null ? "" : ` (${first.file}:${first.line}:${first.column})`;
-  return `circom failed to compile ${source}: ${first.message}${where}`;
-}
-function errorMessage(err) {
-  return err instanceof Error ? err.message : String(err);
-}
-async function makeOutDir() {
-  try {
-    return await mkdtemp(join(tmpdir(), "circom-lens-"));
-  } catch (err) {
-    throw new CircomLensError(`could not create a temporary directory in ${tmpdir()}: ${errorMessage(err)}`);
-  }
-}
-async function readOutput(path) {
-  try {
-    return await readFile2(path);
-  } catch (err) {
-    if (err.code !== "ENOENT")
-      throw err;
-    throw new CompileError(`circom exited successfully but did not write ${basename(path)}`, []);
-  }
-}
-async function compileCircuit(opts) {
-  const env = opts.env ?? process.env;
-  const bin = env["CIRCOM_PATH"] || "circom";
-  const optimization = opts.optimization ?? "O0";
-  const source = resolve(opts.source);
-  const { timeoutMs } = opts;
-  if (timeoutMs !== void 0 && (!Number.isInteger(timeoutMs) || timeoutMs < 1)) {
-    throw new RangeError(`timeoutMs must be a positive integer, got ${timeoutMs}`);
-  }
-  const info = await stat(source).catch(() => void 0);
-  if (info === void 0 || !info.isFile())
-    throw new SourceFileError(`no such circuit file: ${source}`);
-  const version = await circomVersion(bin, timeoutMs);
-  const outDir = await makeOutDir();
-  try {
-    const args = [source, "--r1cs", "--sym", `--${optimization}`, "-o", outDir];
-    for (const dir of opts.includeDirs ?? [])
-      args.push("-l", resolve(dir));
-    const { exitCode, output } = await run(bin, args, timeoutMs);
-    const diagnostics = parseCircomDiagnostics(output);
-    if (exitCode !== 0) {
-      const errors = diagnostics.filter((d) => d.severity === "error");
-      const reported = errors.length > 0 ? errors : [{ severity: "error", code: null, message: output.trim().slice(-2e3), file: null, line: null, column: null }];
-      throw new CompileError(describeFailure(source, reported), reported);
-    }
-    const stem = basename(source, extname(source));
-    return {
-      r1cs: await readOutput(join(outDir, `${stem}.r1cs`)),
-      sym: (await readOutput(join(outDir, `${stem}.sym`))).toString("utf8"),
-      circomVersion: version,
-      optimization,
-      warnings: diagnostics.filter((d) => d.severity === "warning")
-    };
-  } finally {
-    await rm(outDir, { recursive: true, force: true });
-  }
-}
-
 // ../core/dist/source/index.js
 import { readFile as readFile3, realpath, stat as stat2 } from "fs/promises";
 import { dirname, isAbsolute, resolve as resolve2, sep } from "path";
@@ -669,8 +558,10 @@ function stripComments(text) {
       out += text.slice(i, stop);
       i = stop;
     } else if (c === "/" && next === "/") {
-      while (i < text.length && text[i] !== "\n")
-        out += " ", i++;
+      while (i < text.length && text[i] !== "\n") {
+        out += " ";
+        i++;
+      }
     } else if (c === "/" && next === "*") {
       const end = text.indexOf("*/", i + 2);
       const stop = end < 0 ? text.length : end + 2;
@@ -795,8 +686,73 @@ async function scanSource(source, includeDirs = []) {
   return { mainTemplate, templates, issues, files: [...visited], unresolvedIncludes };
 }
 
-// ../core/dist/breakdown/index.js
-import { resolve as resolve3 } from "path";
+// ../core/dist/sym/index.js
+var INTEGER = /^-?\d+$/;
+function parseId(raw2, lineNo) {
+  const value = Number(raw2);
+  if (!INTEGER.test(raw2) || !Number.isSafeInteger(value)) {
+    throw new SymFormatError(`line ${lineNo}: id field "${raw2}" is not an integer`);
+  }
+  return value;
+}
+function parseSym(text) {
+  const entries = [];
+  const seenLabels = /* @__PURE__ */ new Set();
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const lineNo = i + 1;
+    const line = lines[i].replace(/\r$/, "");
+    if (line.trim() === "")
+      continue;
+    const first = line.indexOf(",");
+    const second = line.indexOf(",", first + 1);
+    const third = line.indexOf(",", second + 1);
+    if (first < 0 || second < 0 || third < 0) {
+      throw new SymFormatError(`line ${lineNo}: expected 4 comma-separated fields`);
+    }
+    const labelId = parseId(line.slice(0, first), lineNo);
+    const wireId = parseId(line.slice(first + 1, second), lineNo);
+    const componentId = parseId(line.slice(second + 1, third), lineNo);
+    const name = line.slice(third + 1).trim();
+    if (labelId < 0 || componentId < 0 || wireId < -1 || name === "") {
+      throw new SymFormatError(`line ${lineNo}: invalid field value`);
+    }
+    if (seenLabels.has(labelId)) {
+      throw new SymFormatError(`line ${lineNo}: duplicate label id ${labelId}`);
+    }
+    seenLabels.add(labelId);
+    entries.push({ labelId, wireId: wireId === -1 ? null : wireId, componentId, name });
+  }
+  return entries;
+}
+function checkSymMatchesR1cs(r1cs, entries) {
+  const { nLabels, nWires } = r1cs.header;
+  const named = new Uint8Array(nWires);
+  for (const entry of entries) {
+    if (entry.labelId >= nLabels) {
+      throw new SymFormatError(`${entry.name}: label ${entry.labelId} >= nLabels (${nLabels})`);
+    }
+    if (entry.wireId === null)
+      continue;
+    if (entry.wireId >= nWires) {
+      throw new SymFormatError(`${entry.name}: wire ${entry.wireId} >= nWires (${nWires})`);
+    }
+    const expected = r1cs.labelOf(entry.wireId);
+    if (expected !== entry.labelId) {
+      throw new SymFormatError(`${entry.name}: wire ${entry.wireId} has label ${expected} in r1cs, ${entry.labelId} in .sym`);
+    }
+    named[entry.wireId] = 1;
+  }
+  const unnamed = [];
+  for (let w = 1; w < nWires; w++)
+    if (named[w] === 0)
+      unnamed.push(w);
+  if (unnamed.length > 0) {
+    const shown = unnamed.slice(0, 10).join(", ");
+    const more = unnamed.length > 10 ? ` and ${unnamed.length - 10} more` : "";
+    throw new SymFormatError(`wires without a name: ${shown}${more}`);
+  }
+}
 
 // ../core/dist/templates/index.js
 var ANONYMOUS_RE = /^([A-Za-z_$][\w$]*)_(\d+)_(\d+)$/;
@@ -934,6 +890,52 @@ function groupTemplates(analysis, key) {
   return rows.sort((a, b) => b.nonLinear - a.nonLinear || b.cumulative - a.cumulative || (a.template < b.template ? -1 : a.template > b.template ? 1 : 0) || (a.templateId ?? -1) - (b.templateId ?? -1));
 }
 
+// ../core/dist/tree/index.js
+function newNode(path, depth, templateId) {
+  return { path, depth, templateId, self: 0, selfNonLinear: 0, cumulative: 0, cumulativeNonLinear: 0, children: [] };
+}
+function fold(node) {
+  node.cumulative = node.self;
+  node.cumulativeNonLinear = node.selfNonLinear;
+  for (const child of node.children) {
+    fold(child);
+    node.cumulative += child.cumulative;
+    node.cumulativeNonLinear += child.cumulativeNonLinear;
+  }
+  node.children.sort((a, b) => b.cumulative - a.cumulative || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+}
+function buildTree(r1cs, index, owners) {
+  const { nConstraints } = r1cs.header;
+  if (owners.length !== nConstraints) {
+    throw new InvariantError(`attribution covers ${owners.length} of ${nConstraints} constraints`);
+  }
+  const root = newNode(ROOT, 0, index.instances.get(ROOT)?.templateId ?? null);
+  const nodes = /* @__PURE__ */ new Map([[ROOT, root]]);
+  const ensure = (path) => {
+    const known = nodes.get(path);
+    if (known !== void 0)
+      return known;
+    const parent = ensure(parentPath(path));
+    const node = newNode(path, parent.depth + 1, index.instances.get(path)?.templateId ?? null);
+    nodes.set(path, node);
+    parent.children.push(node);
+    return node;
+  };
+  for (const path of index.instances.keys())
+    ensure(path);
+  for (let i = 0; i < nConstraints; i++) {
+    const node = ensure(owners[i]);
+    node.self++;
+    if (!r1cs.isLinear(i))
+      node.selfNonLinear++;
+  }
+  fold(root);
+  if (root.cumulative !== nConstraints) {
+    throw new InvariantError(`component counts add up to ${root.cumulative}, expected ${nConstraints}`);
+  }
+  return root;
+}
+
 // ../core/dist/breakdown/index.js
 var MAX_NAME_ISSUES = 10;
 function totalsOf(r1cs) {
@@ -988,6 +990,10 @@ var ASSUMPTIONS = [
   `measured for ${MEASURED.publicSignals.min}\u2013${MEASURED.publicSignals.max} public signals; other counts extrapolate the linear fit`,
   "the range covers every measured proof, including a control circuit with 1000 extra constraints"
 ];
+
+// ../core/dist/diff/index.js
+import { realpath as realpath3 } from "fs/promises";
+import { resolve as resolve5, sep as sep3 } from "path";
 
 // ../core/dist/git/index.js
 import { execFile as execFile2 } from "child_process";
@@ -1106,8 +1112,6 @@ async function materializeAtRef(opts) {
 }
 
 // ../core/dist/diff/index.js
-import { realpath as realpath3 } from "fs/promises";
-import { resolve as resolve5, sep as sep3 } from "path";
 function childKeys(children) {
   const parts = children.map((c) => {
     const segment = c.path.slice(c.path.lastIndexOf(".") + 1);
@@ -1127,7 +1131,9 @@ function childKeys(children) {
   }
   for (const list2 of byTemplate.values()) {
     list2.sort((a, b) => a.line - b.line || a.offset - b.offset);
-    list2.forEach((x, k) => ordinal.set(x.variable, k));
+    list2.forEach((x, k) => {
+      ordinal.set(x.variable, k);
+    });
   }
   return parts.map((p) => p.anon === null ? p.segment : `${p.anon.template}#anon${ordinal.get(p.variable)}${p.suffix}`);
 }
@@ -1140,7 +1146,9 @@ function instanceEntries(tree) {
       side: { instances: 1, self: n.self, cumulative: n.cumulative, nonLinear: n.cumulativeNonLinear }
     });
     const keys = childKeys(n.children);
-    n.children.forEach((c, i) => visit(c, `${key}.${keys[i]}`));
+    n.children.forEach((c, i) => {
+      visit(c, `${key}.${keys[i]}`);
+    });
   };
   visit(tree, tree.path);
   return out;
@@ -1310,7 +1318,7 @@ async function onPath(env) {
   );
 }
 async function ensureCircom(env, opts = {}) {
-  const configured = env["CIRCOM_PATH"];
+  const configured = env.CIRCOM_PATH;
   if (configured !== void 0 && configured !== "") return configured;
   if (await onPath(env)) return "circom";
   if (process.platform !== "linux" || process.arch !== "x64") {
@@ -1318,7 +1326,7 @@ async function ensureCircom(env, opts = {}) {
   }
   const url = opts.url ?? CIRCOM_URL;
   const expected = opts.sha256 ?? CIRCOM_SHA256;
-  const dir = opts.dir ?? join3(env["RUNNER_TEMP"] || tmpdir3(), "circom-lens-circom");
+  const dir = opts.dir ?? join3(env.RUNNER_TEMP || tmpdir3(), "circom-lens-circom");
   const res = await fetch(url);
   if (!res.ok) throw new Error(`downloading circom from ${url} failed: ${res.status}; ${INSTALL_HELP}`);
   const bytes = Buffer.from(await res.arrayBuffer());
@@ -1468,11 +1476,11 @@ var MARKER_PREFIX = "<!-- circom-lens-action";
 function marker(commentId) {
   return commentId === "" ? `${MARKER_PREFIX} -->` : `${MARKER_PREFIX}:${commentId} -->`;
 }
-function escape(text) {
+function escapeText(text) {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("`", "&#96;").replaceAll("|", "\\|").replace(/\s*[\r\n]+\s*/g, " ");
 }
 function code(text) {
-  return `<code>${escape(text)}</code>`;
+  return `<code>${escapeText(text)}</code>`;
 }
 function signed2(n) {
   return n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : "0";
@@ -1491,7 +1499,7 @@ function sizes(t) {
   return `${t.nonLinear} non-linear, ${t.constraints} total`;
 }
 function block(report) {
-  if (report.kind === "error") return `- \u26A0\uFE0F ${code(report.path)}: could not analyze: ${escape(report.message)}`;
+  if (report.kind === "error") return `- \u26A0\uFE0F ${code(report.path)}: could not analyze: ${escapeText(report.message)}`;
   if (report.kind === "new") return `- ${code(report.path)}: new circuit (${sizes(report.totals)})`;
   const { diff } = report;
   if (!changed(diff)) return `- ${code(report.path)}: no change (${sizes(diff.after.totals)})`;
@@ -1506,7 +1514,9 @@ function block(report) {
     for (const r of diff.rows) {
       const nl = (s) => s === null ? "-" : String(s.nonLinear);
       const status = r.status === "changed" ? "" : r.status;
-      lines.push(`| ${escape(r.key)} | ${nl(r.before)} | ${nl(r.after)} | ${signed2(r.deltaNonLinear)} | ${signed2(r.delta)} | ${status} |`);
+      lines.push(
+        `| ${escapeText(r.key)} | ${nl(r.before)} | ${nl(r.after)} | ${signed2(r.deltaNonLinear)} | ${signed2(r.delta)} | ${status} |`
+      );
     }
     lines.push("");
   }
@@ -1564,7 +1574,9 @@ async function baseCommit(workspace, ref) {
     await git(workspace, "fetch", "--no-tags", ...shallow ? ["--depth=1"] : [], "--end-of-options", "origin", ref);
   } catch (err) {
     const reason = String(err.stderr ?? "").trim() || err.message;
-    throw new Error(`cannot fetch the base commit ${ref}: ${reason}; use a commit SHA or origin/<branch> as base-ref, or actions/checkout with fetch-depth: 0`);
+    throw new Error(
+      `cannot fetch the base commit ${ref}: ${reason}; use a commit SHA or origin/<branch> as base-ref, or actions/checkout with fetch-depth: 0`
+    );
   }
   const sha = await verify("FETCH_HEAD");
   if (sha) return sha;
@@ -1572,7 +1584,7 @@ async function baseCommit(workspace, ref) {
 }
 async function run3(env, io = { log: (l) => console.log(l) }) {
   const inputs = readInputs(env);
-  const workspace = resolve6(env["GITHUB_WORKSPACE"] || process.cwd());
+  const workspace = resolve6(env.GITHUB_WORKSPACE || process.cwd());
   const pr = await readPullRequest(env);
   const baseRef = inputs.baseRef ?? pr?.baseSha;
   if (baseRef === void 0) throw new Error("not a pull_request event; set the base-ref input");
@@ -1670,13 +1682,15 @@ async function run3(env, io = { log: (l) => console.log(l) }) {
     } else {
       try {
         const outcome = await upsertComment({
-          apiUrl: env["GITHUB_API_URL"] || "https://api.github.com",
+          apiUrl: env.GITHUB_API_URL || "https://api.github.com",
           token: inputs.token,
           pr,
           body: markdown,
           marker: marker(inputs.commentId)
         });
-        io.log(outcome.kind === "skipped" ? workflowCommand("warning", outcome.reason) : `circom-lens: comment ${outcome.kind}: ${outcome.url}`);
+        io.log(
+          outcome.kind === "skipped" ? workflowCommand("warning", outcome.reason) : `circom-lens: comment ${outcome.kind}: ${outcome.url}`
+        );
       } catch (err) {
         io.log(workflowCommand("warning", `could not post the comment: ${err.message}; the report is in the job summary`));
       }

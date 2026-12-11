@@ -22,8 +22,8 @@ interface PullRequestEvent {
 
 /** The pull request this run is for, or null when the event is not a pull request. */
 export async function readPullRequest(env: Env): Promise<PullRequestContext | null> {
-  const name = env["GITHUB_EVENT_NAME"];
-  const path = env["GITHUB_EVENT_PATH"];
+  const name = env.GITHUB_EVENT_NAME;
+  const path = env.GITHUB_EVENT_PATH;
   if ((name !== "pull_request" && name !== "pull_request_target") || path === undefined) return null;
   const event = JSON.parse(await readFile(path, "utf8")) as PullRequestEvent;
   const pr = event.pull_request;
@@ -41,7 +41,7 @@ export function workflowCommand(kind: "error" | "warning" | "notice", message: s
 
 /** Set a step output (multi-line safe). Without GITHUB_OUTPUT, for example in a local run, it does nothing. */
 export async function setOutput(env: Env, name: string, value: string): Promise<void> {
-  const file = env["GITHUB_OUTPUT"];
+  const file = env.GITHUB_OUTPUT;
   if (file === undefined || file === "") return;
   let delimiter: string;
   do delimiter = `ghadelimiter_${randomBytes(12).toString("hex")}`;
@@ -51,7 +51,7 @@ export async function setOutput(env: Env, name: string, value: string): Promise<
 
 /** Append Markdown to the job summary. Without GITHUB_STEP_SUMMARY it does nothing. */
 export async function appendSummary(env: Env, markdown: string): Promise<void> {
-  const file = env["GITHUB_STEP_SUMMARY"];
+  const file = env.GITHUB_STEP_SUMMARY;
   if (file === undefined || file === "") return;
   await appendFile(file, `${markdown}\n`);
 }

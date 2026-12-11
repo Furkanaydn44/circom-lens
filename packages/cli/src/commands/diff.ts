@@ -1,14 +1,14 @@
-import { compareCircuits, type CompareOptions } from "@circom-lens/core";
+import { type CompareOptions, compareCircuits } from "@circom-lens/core";
 
 import {
+  type Command,
+  integerOption,
   OPTIMIZATION_HELP,
   OPTIMIZATION_OPTIONS,
-  UsageError,
-  integerOption,
   optimizationOf,
   parse,
   printJson,
-  type Command,
+  UsageError,
 } from "../args.js";
 import { formatDiffTable } from "../format.js";
 

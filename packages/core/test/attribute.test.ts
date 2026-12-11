@@ -3,13 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import {
-  attributeConstraints,
-  buildComponentIndex,
-  parseR1cs,
-  parseSym,
-  splitPath,
-} from "../src/index.js";
+import { attributeConstraints, buildComponentIndex, parseR1cs, parseSym, splitPath } from "../src/index.js";
 import { buildR1cs } from "./helpers/r1cs-builder.js";
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "circom");

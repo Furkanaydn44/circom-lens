@@ -25,7 +25,7 @@ async function onPath(env: Env): Promise<boolean> {
 
 /** The circom binary to run: CIRCOM_PATH, circom on PATH, or a verified download (Linux x64 only). */
 export async function ensureCircom(env: Env, opts: { url?: string; sha256?: string; dir?: string } = {}): Promise<string> {
-  const configured = env["CIRCOM_PATH"];
+  const configured = env.CIRCOM_PATH;
   if (configured !== undefined && configured !== "") return configured;
   if (await onPath(env)) return "circom";
   if (process.platform !== "linux" || process.arch !== "x64") {
@@ -34,7 +34,7 @@ export async function ensureCircom(env: Env, opts: { url?: string; sha256?: stri
 
   const url = opts.url ?? CIRCOM_URL;
   const expected = opts.sha256 ?? CIRCOM_SHA256;
-  const dir = opts.dir ?? join(env["RUNNER_TEMP"] || tmpdir(), "circom-lens-circom");
+  const dir = opts.dir ?? join(env.RUNNER_TEMP || tmpdir(), "circom-lens-circom");
   const res = await fetch(url);
   if (!res.ok) throw new Error(`downloading circom from ${url} failed: ${res.status}; ${INSTALL_HELP}`);
   const bytes = Buffer.from(await res.arrayBuffer());

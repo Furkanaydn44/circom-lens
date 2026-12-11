@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 
 import { ConfigError, readConfig, type ServerConfig } from "../src/config.js";
-import { PathError, guardCircuit, resolveInRoot } from "../src/paths.js";
+import { guardCircuit, PathError, resolveInRoot } from "../src/paths.js";
 
 let dirs: string[] = [];
 afterEach(async () => {
@@ -50,9 +50,7 @@ describe("resolveInRoot", () => {
 
   test("reports a missing file", async () => {
     const { root } = await layout();
-    await expect(resolveInRoot(root, "nope.circom", "path")).rejects.toThrow(
-      `no such file: nope.circom (resolved against ${root})`,
-    );
+    await expect(resolveInRoot(root, "nope.circom", "path")).rejects.toThrow(`no such file: nope.circom (resolved against ${root})`);
   });
 });
 
@@ -99,9 +97,7 @@ describe("guardCircuit", () => {
 
   test("rejects an include dir outside the root", async () => {
     const { root, outside } = await layout();
-    await expect(guardCircuit(config(root), "inside.circom", [outside])).rejects.toThrow(
-      /include dir .* is outside the allowed root/,
-    );
+    await expect(guardCircuit(config(root), "inside.circom", [outside])).rejects.toThrow(/include dir .* is outside the allowed root/);
   });
 });
 

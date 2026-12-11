@@ -101,11 +101,7 @@ async function extractCommit(repo: string, commit: string, dest: string, scratch
 }
 
 /** Extract the repository tree at `ref` into a temp dir and point at `source` inside it. */
-export async function materializeAtRef(opts: {
-  source: string;
-  ref: string;
-  includeDirs?: readonly string[];
-}): Promise<Materialized> {
+export async function materializeAtRef(opts: { source: string; ref: string; includeDirs?: readonly string[] }): Promise<Materialized> {
   const { ref } = opts;
   if (ref === "" || ref.startsWith("-")) throw new GitRefError(`invalid git ref "${ref}"`);
 

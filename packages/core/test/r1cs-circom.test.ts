@@ -34,12 +34,30 @@ const GOLDEN = {
   "multiplier.O0": { nWires: 4, nPubOut: 1, nPubIn: 0, nPrvIn: 2, nLabels: 4, linear: 0, wires: [[[2], [3], [1]]] },
   "multiplier.O1": { nWires: 4, nPubOut: 1, nPubIn: 0, nPrvIn: 2, nLabels: 4, linear: 0, wires: [[[2], [3], [1]]] },
   "nested.O0": {
-    nWires: 8, nPubOut: 1, nPubIn: 1, nPrvIn: 1, nLabels: 8, linear: 3,
-    wires: [[[], [], [2, 6]], [[], [], [3, 7]], [[], [], [0, 1, 4]], [[6], [7], [5]]],
+    nWires: 8,
+    nPubOut: 1,
+    nPubIn: 1,
+    nPrvIn: 1,
+    nLabels: 8,
+    linear: 3,
+    wires: [
+      [[], [], [2, 6]],
+      [[], [], [3, 7]],
+      [[], [], [0, 1, 4]],
+      [[6], [7], [5]],
+    ],
   },
   "nested.O1": {
-    nWires: 6, nPubOut: 1, nPubIn: 1, nPrvIn: 1, nLabels: 8, linear: 1,
-    wires: [[[2], [3], [5]], [[], [], [0, 1, 4]]],
+    nWires: 6,
+    nPubOut: 1,
+    nPubIn: 1,
+    nPrvIn: 1,
+    nLabels: 8,
+    linear: 1,
+    wires: [
+      [[2], [3], [5]],
+      [[], [], [0, 1, 4]],
+    ],
   },
 } as const;
 
@@ -100,7 +118,13 @@ describe.skipIf(!hasSnarkjs)("parseR1cs agrees with snarkjs", () => {
         nConstraints: theirs.nConstraints,
       });
       expect(wireSets(ours)).toEqual(
-        theirs.constraints.map((con) => con.map((lc) => Object.keys(lc).map(Number).sort((x, y) => x - y))),
+        theirs.constraints.map((con) =>
+          con.map((lc) =>
+            Object.keys(lc)
+              .map(Number)
+              .sort((x, y) => x - y),
+          ),
+        ),
       );
       expect(Array.from({ length: ours.header.nWires }, (_, w) => ours.labelOf(w))).toEqual(theirs.map);
     } finally {

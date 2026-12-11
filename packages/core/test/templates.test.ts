@@ -6,17 +6,17 @@ import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
 
 import {
+  type Analysis,
   analyzeCircuit,
   buildComponentIndex,
+  type ComponentIndex,
+  type ComponentNode,
   groupTemplates,
   parseSym,
   resolveTemplateNames,
+  type SourceScan,
   scanSource,
   templateBreakdown,
-  type Analysis,
-  type ComponentIndex,
-  type ComponentNode,
-  type SourceScan,
 } from "../src/index.js";
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "circom");
@@ -90,9 +90,7 @@ describe("resolveTemplateNames", () => {
 
   test("scan issues are carried into the resolution issues", () => {
     const s = scan("T", { T: {} }, ['include "x.circom" from /a/main.circom not found']);
-    expect(resolveTemplateNames(index({ main: 5 }), s).issues).toEqual([
-      'include "x.circom" from /a/main.circom not found',
-    ]);
+    expect(resolveTemplateNames(index({ main: 5 }), s).issues).toEqual(['include "x.circom" from /a/main.circom not found']);
   });
 });
 
@@ -194,9 +192,7 @@ describe("templateBreakdown", () => {
     const result = templateBreakdown(analysis(tree, { 0: "T" }), { topN: 1 });
     expect(result.rows).toHaveLength(1);
     expect(result).toMatchObject({ truncated: true, omittedRows: 2, unnamedTemplates: 2 });
-    expect(result.summary).toBe(
-      "3 templates; heaviest: template#5 ×1 (50% of non-linear) at O0; 2 unnamed [heuristic attribution]",
-    );
+    expect(result.summary).toBe("3 templates; heaviest: template#5 ×1 (50% of non-linear) at O0; 2 unnamed [heuristic attribution]");
   });
 
   test("carries the analysis's templateNameIssues into the result", () => {

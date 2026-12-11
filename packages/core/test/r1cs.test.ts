@@ -1,18 +1,8 @@
 import { beforeAll, describe, expect, test } from "vitest";
 
-import { CircomLensError, R1csFormatError, parseR1cs, type R1cs } from "../src/index.js";
+import { CircomLensError, parseR1cs, type R1cs, R1csFormatError } from "../src/index.js";
 import { SPEC_EXAMPLE } from "./fixtures/spec-example.js";
-import {
-  BN254_PRIME,
-  buildR1cs,
-  concat,
-  headerBody,
-  labels,
-  lc,
-  r1csFile,
-  section,
-  u32,
-} from "./helpers/r1cs-builder.js";
+import { BN254_PRIME, buildR1cs, concat, headerBody, labels, lc, r1csFile, section, u32 } from "./helpers/r1cs-builder.js";
 
 function wiresOf(r1cs: R1cs, i: number) {
   return {
@@ -79,10 +69,27 @@ describe("parseR1cs constraint linearity", () => {
   // wires: 0 = one, 1 = out, 2 = x, 3 = y
   const r1cs = buildR1cs(
     [
-      [[[0, 5n]], [[2, 1n], [3, 1n]], [[1, 1n]]], // 5 * (x + y) = out: A is constant-only
+      [
+        [[0, 5n]],
+        [
+          [2, 1n],
+          [3, 1n],
+        ],
+        [[1, 1n]],
+      ], // 5 * (x + y) = out: A is constant-only
       [[[2, 1n]], [], [[1, 1n]]], // B is empty
       [[[2, 1n]], [[3, 1n]], [[1, 1n]]], // x * y = out
-      [[[0, 1n], [2, 1n]], [[0, 1n], [3, 1n]], [[1, 1n]]], // (1 + x) * (1 + y) = out
+      [
+        [
+          [0, 1n],
+          [2, 1n],
+        ],
+        [
+          [0, 1n],
+          [3, 1n],
+        ],
+        [[1, 1n]],
+      ], // (1 + x) * (1 + y) = out
     ],
     { nWires: 4, nPubOut: 1, nPrvIn: 2 },
   );
@@ -119,22 +126,14 @@ describe("parseR1cs rejects malformed input", () => {
       r1csFile([h!, section(2, concat(DEFAULT_CONSTRAINT, u32(0)), DEFAULT_CONSTRAINT.length + 4), l!]),
       /constraints section has 4 unread bytes/,
     ],
-    [
-      "wire id out of range",
-      r1csFile(validSections(concat(lc([[7, 1n]]), lc([[0, 1n]]), lc([[1, 1n]])))),
-      /wire id 7 out of range/,
-    ],
+    ["wire id out of range", r1csFile(validSections(concat(lc([[7, 1n]]), lc([[0, 1n]]), lc([[1, 1n]])))), /wire id 7 out of range/],
     ["wire 0 not mapped to label 0", r1csFile(validSections(DEFAULT_CONSTRAINT, labels(5, 1, 2))), /wire 0/],
     [
       "more inputs and outputs than wires",
       r1csFile([section(1, headerBody({ nWires: 3, nPubOut: 2, nPubIn: 1, nPrvIn: 0 })), c!, l!]),
       /exceed number of wires/,
     ],
-    [
-      "field size not a multiple of 8",
-      r1csFile([section(1, headerBody({ fieldSize: 0 })), c!, l!]),
-      /field size 0/,
-    ],
+    ["field size not a multiple of 8", r1csFile([section(1, headerBody({ fieldSize: 0 })), c!, l!]), /field size 0/],
   ];
 
   test.each(cases)("%s", (_name, bytes, message) => {

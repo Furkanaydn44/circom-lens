@@ -1,7 +1,7 @@
 import type { CircuitTotals, DiffResult, DiffRow } from "@circom-lens/core";
 import { describe, expect, test } from "vitest";
 
-import { marker, renderReport, type CircuitReport } from "../src/markdown.js";
+import { type CircuitReport, marker, renderReport } from "../src/markdown.js";
 
 const totals = (nonLinear: number, constraints: number): CircuitTotals => ({
   constraints,
@@ -48,7 +48,15 @@ const MIXER: CircuitReport = {
     [
       { key: "MiMCSponge", depth: null, status: "removed", before: side(28380, 38013), after: null, deltaNonLinear: -28380, delta: -38013 },
       { key: "Poseidon", depth: null, status: "added", before: null, after: side(5319, 16644), deltaNonLinear: 5319, delta: 16644 },
-      { key: "HashPair", depth: null, status: "changed", before: side(27720, 30000), after: side(5103, 8937), deltaNonLinear: -22617, delta: -21063 },
+      {
+        key: "HashPair",
+        depth: null,
+        status: "changed",
+        before: side(27720, 30000),
+        after: side(5103, 8937),
+        deltaNonLinear: -22617,
+        delta: -21063,
+      },
     ],
     [28421, 38247],
     [5360, 16878],

@@ -4,13 +4,13 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 
 import {
-  InvariantError,
   attributeConstraints,
   buildComponentIndex,
   buildTree,
+  type ComponentNode,
+  InvariantError,
   parseR1cs,
   parseSym,
-  type ComponentNode,
 } from "../src/index.js";
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "circom");

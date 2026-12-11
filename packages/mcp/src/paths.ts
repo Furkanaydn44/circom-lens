@@ -6,7 +6,7 @@
 import { realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
-import { CircomLensError, scanSource, type Materialized } from "@circom-lens/core";
+import { CircomLensError, type Materialized, scanSource } from "@circom-lens/core";
 
 import type { ServerConfig } from "./config.js";
 

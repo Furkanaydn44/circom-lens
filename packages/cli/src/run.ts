@@ -1,6 +1,6 @@
 import { CircomLensError } from "@circom-lens/core";
 
-import { UsageError, reportError, type Command, type Io } from "./args.js";
+import { type Command, type Io, reportError, UsageError } from "./args.js";
 import { breakdown } from "./commands/breakdown.js";
 import { cost } from "./commands/cost.js";
 import { diff } from "./commands/diff.js";
