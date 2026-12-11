@@ -88,6 +88,19 @@ The server exposes `compile_circuit`, `constraint_breakdown`, `diff_circuits` an
 
 The server only reads files inside its root directory (`CIRCOM_LENS_ROOT`, here your project), including every file a circuit includes, so keep `node_modules/circomlib` inside the project.
 
+### In CI (GitHub Action)
+
+The action compares each circuit with its version at the pull request's base and keeps one comment on the pull request up to date with what changed:
+
+```yaml
+- uses: Furkanaydn44/circom-lens@main
+  with:
+    circuits: circuits/main.circom
+    include-dirs: node_modules
+```
+
+Permissions, inputs, fork pull requests and a failure threshold: [docs/github-action.md](docs/github-action.md).
+
 ## On real circuits
 
 [Semaphore](https://github.com/semaphore-protocol/semaphore) v4, Merkle depth 20: 9670 non-linear constraints. Ranked by the constraints each template generates itself:

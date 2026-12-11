@@ -13,3 +13,6 @@ bench/gas/generated/
 
 # copied from the root at pack time
 packages/*/LICENSE
+
+# the GitHub Action runs its committed bundle
+!packages/action/dist/

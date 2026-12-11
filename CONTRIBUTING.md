@@ -44,3 +44,4 @@ The gas formulas come from measurements of snarkjs verifiers in Foundry. If you 
 - Never claim that verifier gas depends on the constraint count.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
 - Write a failing test first for every behaviour change or bug fix.
+- The GitHub Action runs its committed bundle, `packages/action/dist/index.js`. After changing `packages/action` or `packages/core`, run `npm run build` and commit the bundle; CI fails when it is stale.
