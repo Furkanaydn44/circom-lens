@@ -2,28 +2,21 @@
 
 [![npm](https://img.shields.io/npm/v/circom-lens.svg)](https://www.npmjs.com/package/circom-lens) [![CI](https://github.com/Furkanaydn44/circom-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/Furkanaydn44/circom-lens/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**See where a Circom circuit's constraints come from, per component and per template, for AI agents (MCP) and for you (CLI).**
+**See where a Circom circuit's constraints come from, per component and per template, for AI agents ([MCP](https://modelcontextprotocol.io)) and for you (CLI).**
 
 `circom-lens` compiles your circuit, attributes every R1CS constraint to the component that created it, and gives you a ranked breakdown, a diff between two versions, and an HTML flamegraph. Its MCP server gives Claude Code, Cursor or any MCP client the same deterministic numbers, so an agent can optimize a circuit and check its own work.
 
 **Status:** early (0.x). It works on real circuits (Semaphore, zk-kit; see below); expect the output format to change before 1.0.
 
-<!-- demo.gif: an agent optimizing a circuit, numbers dropping. Storyboard: docs/demo.md -->
+![Terminal demo: circom-lens breakdown shows MiMC at 99.9% of a withdrawal circuit's non-linear constraints; after swapping MiMC for Poseidon, circom-lens diff shows 28421 → 5360 non-linear constraints (−81.1%).](docs/demo.gif)
 
+*A Tornado-style withdrawal circuit, swapping MiMC for Poseidon: −81.1% non-linear constraints. The commands and full output are in [examples/](examples/README.md).*
+
+Try it in your circuit project (needs Node.js ≥ 22 and circom; see [Quick start](#quick-start)):
+
+```bash
+npx circom-lens breakdown circuits/main.circom -l node_modules --by template
 ```
-$ circom-lens diff mixer/withdraw-mimc.circom mixer/withdraw-poseidon.circom -l node_modules --by template --top 4
-TEMPLATE     NL BEFORE  NL AFTER    Δ NL  Δ TOTAL  STATUS
-MiMCSponge       28380         -  −28380   −38013  removed
-MiMCFeistel      28380         -  −28380   −37862  removed
-Withdraw         28421      5360  −23061   −21369
-HashPair         27720      5103  −22617   −21063
-
-non-linear 28421 → 5360 (−23061, −81.1%); total 38247 → 16878 (−21369, −55.9%) at O0; biggest change: MiMCSponge (−28380 non-linear) [heuristic attribution]
-9 more changed rows not shown (raise --top to see them).
-Attribution is heuristic; deltas compare the same optimization level on both sides.
-```
-
-*A Tornado-style withdrawal circuit, swapping MiMC for Poseidon: −81.1% non-linear constraints. From [examples/](examples/README.md).*
 
 ## Why
 
@@ -37,6 +30,14 @@ Attribution is heuristic; deltas compare the same optimization level on both sid
 - **Verifier gas estimate:** for Groth16, PLONK or FFLONK, from the proof system and the number of public signals, fitted to measured snarkjs verifiers ([how](docs/gas.md)).
 
 Every result is plain JSON plus a one-line summary, and every list is bounded, so it fits in an agent's context.
+
+## What it does not do
+
+- **Attribution is a heuristic.** An `.r1cs` file has no source locations, so each constraint is assigned to a component from the signals it touches ([how](docs/attribution.md)). It is most faithful at `--O0`, the default; `--O1`/`--O2` merge and remove constraints, which blurs it. Every result says `"attribution": "heuristic"` and names its optimization level.
+- **Gas is a fitted measurement, not a quote.** It is the gas of a contract calling an already deployed snarkjs 0.7.6 verifier, measured at 1–32 public signals; the transaction's 21k base cost and calldata come on top ([details](docs/gas.md)). Verifier gas depends on the proof system and the number of public signals, **not** on the constraint count. Constraints drive proving time and memory instead.
+- **No proving, trusted setup or verification.** Use snarkjs for that.
+- **No soundness checks.** A lower constraint count can mean a missing constraint. Review every optimization for soundness.
+- **No Noir.** Use the official `noir-profiler`.
 
 ## Quick start
 
@@ -108,14 +109,6 @@ IsZero                   21         1       42   0.4    42  main.BinaryMerkleRoo
 ```
 
 More than half of Semaphore is the S-box (`Sigma`) of its 22 Poseidon hashes; most of the rest is the Baby Jubjub key derivation. [examples/](examples/README.md) has the exact commands, zk-kit circuits, and the mixer diff above. Golden tests pin their totals and the key rows.
-
-## What it does not do
-
-- **Attribution is a heuristic.** An `.r1cs` file has no source locations, so each constraint is assigned to a component from the signals it touches ([how](docs/attribution.md)). It is most faithful at `--O0`, the default; `--O1`/`--O2` merge and remove constraints, which blurs it. Every result says `"attribution": "heuristic"` and names its optimization level.
-- **Gas is a fitted measurement, not a quote.** It is the gas of a contract calling an already deployed snarkjs 0.7.6 verifier, measured at 1–32 public signals; the transaction's 21k base cost and calldata come on top ([details](docs/gas.md)). Verifier gas depends on the proof system and the number of public signals, **not** on the constraint count. Constraints drive proving time and memory instead.
-- **No proving, trusted setup or verification.** Use snarkjs for that.
-- **No soundness checks.** A lower constraint count can mean a missing constraint. Review every optimization for soundness.
-- **No Noir.** Use the official `noir-profiler`.
 
 ## Contributing
 
