@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { InputError, readInputs } from "../src/inputs.js";
 
-const base = { "INPUT_CIRCUITS": "circuits/a.circom", "INPUT_GITHUB-TOKEN": "t" };
+const base = { INPUT_CIRCUITS: "circuits/a.circom", "INPUT_GITHUB-TOKEN": "t" };
 
 describe("readInputs", () => {
   test("defaults", () => {

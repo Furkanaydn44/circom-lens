@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { renderFlamegraph, type Analysis, type ComponentNode } from "../src/index.js";
+import { type Analysis, type ComponentNode, renderFlamegraph } from "../src/index.js";
 
 /** A node with cumulative total `total` and cumulative non-linear `nl`. */
 function node(path: string, total: number, nl: number, children: ComponentNode[] = [], templateId: number | null = null) {

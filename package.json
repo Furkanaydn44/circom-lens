@@ -13,10 +13,13 @@
     "typecheck": "tsc -p packages/core/tsconfig.test.json && tsc -p packages/cli/tsconfig.test.json && tsc -p packages/mcp/tsconfig.test.json && tsc -p packages/action/tsconfig.test.json",
     "pretest": "npm run build",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "lint": "biome ci .",
+    "format": "biome check --write ."
   },
   "license": "MIT",
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@types/node": "^22.20.7",
     "tsup": "^9.0.0",
     "typescript": "^7.0.2",

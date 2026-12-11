@@ -1,4 +1,4 @@
-import { compareCircuits, type CompareOptions } from "@circom-lens/core";
+import { type CompareOptions, compareCircuits } from "@circom-lens/core";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 

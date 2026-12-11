@@ -206,3 +206,10 @@ Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from 
 - **circom:** `CIRCOM_PATH`, else `circom` on `PATH`, else (Linux x64 only) the official 2.2.3 binary, checked against a pinned sha256 before it is made executable.
 - **Failure:** a circuit that cannot be analyzed fails the step; growth fails it only when `fail-on-increase-percent` is set.
 
+
+## 2026-12-11: Biome for lint and format
+
+- **Biome instead of eslint + prettier.** typescript-eslint builds on the TypeScript JS API, and the repo is on TypeScript 7. Biome is one devDependency that does not depend on the `typescript` package, and it lints and formats. Pinned exactly (`2.6.10`); CI runs `npm run lint` (`biome ci .`).
+- **Formatter settings follow the existing code** (2 spaces, double quotes, semicolons, trailing commas) with `lineWidth: 140`, so adopting it reformatted little.
+- **The `recommended` preset, with one rule off: `style/noNonNullAssertion`.** The code uses `!` (110 places) where an index or map lookup is known to hit; removing them would mean adding runtime checks, a behavior change for no user benefit. The other findings were fixed: shadowing the global `escape`, untyped `let`, a comma operator, `forEach` callbacks that returned a value, string concatenation, and bracket access with literal keys. The ANSI regex keeps its control character with a `biome-ignore` comment.
+- Generated and vendored files (`dist`, `node_modules`, `examples`, `bench/gas/out`, `docs`) are excluded in `biome.json`.

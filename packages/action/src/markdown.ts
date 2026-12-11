@@ -27,7 +27,7 @@ export interface RenderOptions {
 }
 
 /** Circuit text is untrusted: no HTML, no table breaks, one line. */
-function escape(text: string): string {
+function escapeText(text: string): string {
   return text
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -38,7 +38,7 @@ function escape(text: string): string {
 }
 
 function code(text: string): string {
-  return `<code>${escape(text)}</code>`;
+  return `<code>${escapeText(text)}</code>`;
 }
 
 /** "+5", "−3" (U+2212), "0". */
@@ -64,7 +64,7 @@ function sizes(t: CircuitTotals): string {
 }
 
 function block(report: CircuitReport): string {
-  if (report.kind === "error") return `- ⚠️ ${code(report.path)}: could not analyze: ${escape(report.message)}`;
+  if (report.kind === "error") return `- ⚠️ ${code(report.path)}: could not analyze: ${escapeText(report.message)}`;
   if (report.kind === "new") return `- ${code(report.path)}: new circuit (${sizes(report.totals)})`;
   const { diff } = report;
   if (!changed(diff)) return `- ${code(report.path)}: no change (${sizes(diff.after.totals)})`;
@@ -81,7 +81,9 @@ function block(report: CircuitReport): string {
     for (const r of diff.rows) {
       const nl = (s: typeof r.before) => (s === null ? "-" : String(s.nonLinear));
       const status = r.status === "changed" ? "" : r.status;
-      lines.push(`| ${escape(r.key)} | ${nl(r.before)} | ${nl(r.after)} | ${signed(r.deltaNonLinear)} | ${signed(r.delta)} | ${status} |`);
+      lines.push(
+        `| ${escapeText(r.key)} | ${nl(r.before)} | ${nl(r.after)} | ${signed(r.deltaNonLinear)} | ${signed(r.delta)} | ${status} |`,
+      );
     }
     lines.push("");
   }

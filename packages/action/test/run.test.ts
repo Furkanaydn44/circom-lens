@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -9,7 +9,7 @@ import { describe, expect, test } from "vitest";
 import { run } from "../src/run.js";
 
 const exec = promisify(execFile);
-const hasCircom = await exec(process.env["CIRCOM_PATH"] || "circom", ["--version"]).then(
+const hasCircom = await exec(process.env.CIRCOM_PATH || "circom", ["--version"]).then(
   () => true,
   () => false,
 );
@@ -201,8 +201,6 @@ describe.runIf(hasCircom)("run", () => {
   test("without a pull request or base-ref it says what to set", async () => {
     const { root, base, head } = await repo();
     const { env } = await runnerEnv(root, base, head, {});
-    await expect(run({ ...env, GITHUB_EVENT_NAME: "push" }, quiet)).rejects.toThrow(
-      "not a pull_request event; set the base-ref input",
-    );
+    await expect(run({ ...env, GITHUB_EVENT_NAME: "push" }, quiet)).rejects.toThrow("not a pull_request event; set the base-ref input");
   });
 });

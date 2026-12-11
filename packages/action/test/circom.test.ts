@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { stat, readdir, mkdtemp } from "node:fs/promises";
+import { mkdtemp, readdir, stat } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -10,7 +10,9 @@ import { afterEach, describe, expect, test } from "vitest";
 import { ensureCircom } from "../src/circom.js";
 
 const servers: Server[] = [];
-afterEach(() => servers.splice(0).forEach((s) => s.close()));
+afterEach(() => {
+  for (const s of servers.splice(0)) s.close();
+});
 
 async function serve(bytes: Buffer): Promise<string> {
   const server = createServer((_req, res) => res.end(bytes));

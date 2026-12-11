@@ -2,23 +2,23 @@ import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import {
-  CircomLensError,
+  type Analysis,
   analyzeCircuit,
+  CircomLensError,
   constraintBreakdown,
   renderFlamegraph,
   templateBreakdown,
-  type Analysis,
 } from "@circom-lens/core";
 
 import {
+  type Command,
+  integerOption,
   OPTIMIZATION_HELP,
   OPTIMIZATION_OPTIONS,
-  UsageError,
-  integerOption,
   optimizationOf,
   parse,
   printJson,
-  type Command,
+  UsageError,
 } from "../args.js";
 import { formatBreakdownTable, formatTemplateTable } from "../format.js";
 

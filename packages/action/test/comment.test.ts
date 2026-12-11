@@ -60,7 +60,9 @@ async function fakeGitHub(comments: Comment[], opts: { writeStatus?: number; pat
 }
 
 const servers: Server[] = [];
-afterEach(() => servers.splice(0).forEach((s) => s.close()));
+afterEach(() => {
+  for (const s of servers.splice(0)) s.close();
+});
 
 const pr = { owner: "o", repo: "r", number: 5, baseSha: "b", headSha: "h" };
 const BODY = `${marker("")}\nreport`;

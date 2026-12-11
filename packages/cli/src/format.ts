@@ -1,9 +1,7 @@
 import type { BreakdownResult, DiffResult, GasEstimate, TemplateBreakdownResult } from "@circom-lens/core";
 
-const FOOTER_O0 =
-  "% = share of non-linear constraints. At O0, TOTAL includes linear constraints that O1/O2 builds mostly remove.";
-const FOOTER_OTHER =
-  "% = share of non-linear constraints. Attribution is heuristic; --O0 (the default) attributes most faithfully.";
+const FOOTER_O0 = "% = share of non-linear constraints. At O0, TOTAL includes linear constraints that O1/O2 builds mostly remove.";
+const FOOTER_OTHER = "% = share of non-linear constraints. Attribution is heuristic; --O0 (the default) attributes most faithfully.";
 
 type Row = BreakdownResult["rows"][number];
 

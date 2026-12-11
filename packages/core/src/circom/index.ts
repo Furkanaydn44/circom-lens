@@ -7,14 +7,8 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 
-import {
-  CircomLensError,
-  CircomNotFoundError,
-  CircomVersionError,
-  CompileError,
-  SourceFileError,
-} from "../errors.js";
-import { parseCircomDiagnostics, type Diagnostic } from "./diagnostics.js";
+import { CircomLensError, CircomNotFoundError, CircomVersionError, CompileError, SourceFileError } from "../errors.js";
+import { type Diagnostic, parseCircomDiagnostics } from "./diagnostics.js";
 
 export type Optimization = "O0" | "O1" | "O2";
 
@@ -123,7 +117,7 @@ async function readOutput(path: string): Promise<Buffer> {
 /** Compile `source` with circom into a temp dir and return the .r1cs bytes and .sym text. */
 export async function compileCircuit(opts: CompileOptions): Promise<CompileOutput> {
   const env = opts.env ?? process.env;
-  const bin = env["CIRCOM_PATH"] || "circom";
+  const bin = env.CIRCOM_PATH || "circom";
   const optimization = opts.optimization ?? "O0";
   const source = resolve(opts.source);
   const { timeoutMs } = opts;

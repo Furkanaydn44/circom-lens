@@ -2,8 +2,7 @@
 // Layout follows the iden3 spec: https://github.com/iden3/r1csfile/blob/master/doc/r1cs_bin_format.md
 
 export const FS = 32;
-export const BN254_PRIME =
-  21888242871839275222246405745257275088548364400416034343698204186575808495617n;
+export const BN254_PRIME = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 
 /** [(wireId, coefficient), ...] */
 export type Terms = ReadonlyArray<readonly [number, bigint]>;
@@ -48,10 +47,7 @@ export function section(kind: number, body: Uint8Array, size?: number): Uint8Arr
   return concat(u32(kind), u64(size ?? body.length), body);
 }
 
-export function r1csFile(
-  sections: Uint8Array[],
-  opts: { magic?: string; version?: number } = {},
-): Uint8Array {
+export function r1csFile(sections: Uint8Array[], opts: { magic?: string; version?: number } = {}): Uint8Array {
   const magic = new TextEncoder().encode(opts.magic ?? "r1cs");
   return concat(magic, u32(opts.version ?? 1), u32(sections.length), ...sections);
 }
@@ -93,10 +89,7 @@ export function identityLabels(nWires: number): Uint8Array {
 export type ConstraintTerms = readonly [Terms, Terms, Terms];
 
 /** A complete, valid file from (A, B, C) term lists. */
-export function buildR1cs(
-  constraints: ConstraintTerms[],
-  o: Omit<HeaderOpts, "nConstraints"> & { nWires: number },
-): Uint8Array {
+export function buildR1cs(constraints: ConstraintTerms[], o: Omit<HeaderOpts, "nConstraints"> & { nWires: number }): Uint8Array {
   const body = concat(...constraints.map(([a, b, c]) => concat(lc(a), lc(b), lc(c))));
   return r1csFile([
     section(1, headerBody({ nPubOut: 0, nPrvIn: 0, ...o, nConstraints: constraints.length })),

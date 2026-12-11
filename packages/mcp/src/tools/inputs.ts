@@ -9,10 +9,7 @@ export class ArgumentError extends CircomLensError {
 
 export const circuitInput = {
   path: z.string().min(1).describe("circuit file, relative to the server's root"),
-  optimization: z
-    .enum(["O0", "O1", "O2"])
-    .default("O0")
-    .describe("circom optimization level; O0 attributes constraints most faithfully"),
+  optimization: z.enum(["O0", "O1", "O2"]).default("O0").describe("circom optimization level; O0 attributes constraints most faithfully"),
   include_dirs: z
     .array(z.string().min(1))
     .max(20)

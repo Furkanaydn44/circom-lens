@@ -6,8 +6,7 @@ import { describe, expect, test } from "vitest";
 import { parseCircomDiagnostics } from "../src/index.js";
 
 // Real circom 2.2.3 output, captured without a TTY (circom still emits ANSI colors).
-const sample = (name: string) =>
-  readFileSync(join(import.meta.dirname, "fixtures", "compile", "stderr", `${name}.txt`), "utf8");
+const sample = (name: string) => readFileSync(join(import.meta.dirname, "fixtures", "compile", "stderr", `${name}.txt`), "utf8");
 
 describe("parseCircomDiagnostics", () => {
   test("reads an error with its source location and strips colors", () => {
@@ -21,8 +20,7 @@ describe("parseCircomDiagnostics", () => {
       {
         severity: "error",
         code: "P1014",
-        message:
-          "The file lib.circom to be included has not been found; Consider using compilation option -l to indicate include paths",
+        message: "The file lib.circom to be included has not been found; Consider using compilation option -l to indicate include paths",
         file: null,
         line: null,
         column: null,

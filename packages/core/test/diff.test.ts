@@ -7,12 +7,12 @@ import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
 
 import {
+  type Analysis,
   CircomLensError,
   CompileError,
+  type ComponentNode,
   compareCircuits,
   diffAnalyses,
-  type Analysis,
-  type ComponentNode,
   type Optimization,
 } from "../src/index.js";
 
@@ -92,7 +92,7 @@ describe("diffAnalyses", () => {
       before: { instances: 1, self: 1, cumulative: 6, nonLinear: 5 },
       after: { instances: 1, self: 1, cumulative: 1, nonLinear: 0 },
     });
-    expect(byKey["main"]).toBeUndefined();
+    expect(byKey.main).toBeUndefined();
   });
 
   test("anonymous components that only moved in the source text are matched", () => {
@@ -175,9 +175,7 @@ describe("diffAnalyses", () => {
   test("rejects analyses at different optimization levels", () => {
     const o1 = analysis(AFTER.tree, { optimization: "O1" });
     expect(() => diffAnalyses(BEFORE, o1)).toThrow(CircomLensError);
-    expect(() => diffAnalyses(BEFORE, o1)).toThrow(
-      "cannot diff an O0 analysis against an O1 analysis; compile both at the same level",
-    );
+    expect(() => diffAnalyses(BEFORE, o1)).toThrow("cannot diff an O0 analysis against an O1 analysis; compile both at the same level");
   });
 
   test("percent is null when the before side is 0", () => {
@@ -218,8 +216,7 @@ describe.skipIf(!hasCircomAndGit)("compareCircuits", () => {
   test("diffs the working copy against a git ref", async () => {
     const root = await mkdtemp(join(tmpdir(), "circom-lens-cmp-"));
     try {
-      const git = (...args: string[]) =>
-        exec("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args]);
+      const git = (...args: string[]) => exec("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args]);
       await git("init", "-q");
       const file = join(root, "c.circom");
       await copyFile(join(FIXTURES, "multiplier.circom"), file);
@@ -240,8 +237,7 @@ describe.skipIf(!hasCircomAndGit)("compareCircuits", () => {
   test("a compile error on the ref side names the ref, not a deleted temp path", async () => {
     const root = await mkdtemp(join(tmpdir(), "circom-lens-cmp-"));
     try {
-      const git = (...args: string[]) =>
-        exec("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args]);
+      const git = (...args: string[]) => exec("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args]);
       await git("init", "-q");
       const file = join(root, "c.circom");
       await writeFile(file, "pragma circom 2.0.0;\ntemplate T() { signal input a; a === ; }\ncomponent main = T();\n");

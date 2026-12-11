@@ -2,7 +2,7 @@
  * Template names for .sym template ids (recovered from the source scan), and
  * constraint totals grouped by template. Rules: docs/attribution.md, "Template names".
  */
-import { ROOT, splitPath, type ComponentIndex } from "../attribute/index.js";
+import { type ComponentIndex, ROOT, splitPath } from "../attribute/index.js";
 import type { Analysis, CircuitTotals } from "../breakdown/index.js";
 import type { Optimization } from "../circom/index.js";
 import { InvariantError } from "../errors.js";
@@ -19,10 +19,7 @@ export function parseAnonymous(variable: string): { template: string; line: numb
 export const NO_TEMPLATE = "(no template)";
 
 /** Map each templateId to a template name where the source scan determines it unambiguously. */
-export function resolveTemplateNames(
-  index: ComponentIndex,
-  scan: SourceScan,
-): { names: Map<number, string>; issues: string[] } {
+export function resolveTemplateNames(index: ComponentIndex, scan: SourceScan): { names: Map<number, string>; issues: string[] } {
   const issues = [...scan.issues];
   const explained = new Set<string>(); // one issue per (parent template, variable)
   const explain = (parent: string, variable: string, text: string) => {
@@ -208,10 +205,7 @@ export function groupTemplates(analysis: Analysis, key: "id" | "name"): Template
 }
 
 /** Ranked, top-N view of the constraints grouped by template name, with a one-line summary. */
-export function templateBreakdown(
-  analysis: Analysis,
-  opts: { topN?: number; sort?: TemplateSort } = {},
-): TemplateBreakdownResult {
+export function templateBreakdown(analysis: Analysis, opts: { topN?: number; sort?: TemplateSort } = {}): TemplateBreakdownResult {
   const topN = opts.topN ?? 15;
   const sort = opts.sort ?? "cumulative";
   if (!Number.isInteger(topN) || topN < 1) throw new RangeError(`topN must be an integer >= 1, got ${topN}`);

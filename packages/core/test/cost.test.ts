@@ -21,9 +21,7 @@ interface Results {
 }
 
 /** The committed measurements from bench/gas/measure.mjs. */
-const results = JSON.parse(
-  readFileSync(join(import.meta.dirname, "..", "..", "..", "bench", "gas", "results.json"), "utf8"),
-) as Results;
+const results = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "bench", "gas", "results.json"), "utf8")) as Results;
 const SYSTEMS: ProofSystem[] = ["groth16", "plonk", "fflonk"];
 
 describe("estimateVerifierGas", () => {
@@ -80,8 +78,7 @@ describe("estimateVerifierGas", () => {
       const ys = pts.map((p) => p.deployedBytes);
       const mx = xs.reduce((a, b) => a + b) / xs.length;
       const my = ys.reduce((a, b) => a + b) / ys.length;
-      const slope =
-        xs.reduce((a, x, i) => a + (x - mx) * (ys[i]! - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0);
+      const slope = xs.reduce((a, x, i) => a + (x - mx) * (ys[i]! - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0);
       const max = Math.floor((LIMIT - (my - slope * mx)) / slope);
       expect(estimateVerifierGas({ proofSystem: system, publicSignals: max }).fitsContractSizeLimit, system).toBe(true);
       expect(estimateVerifierGas({ proofSystem: system, publicSignals: max + 1 }).fitsContractSizeLimit, system).toBe(false);
@@ -134,8 +131,6 @@ describe("estimateVerifierGas", () => {
     const e = estimateVerifierGas({ proofSystem: "groth16", publicSignals: 4 });
     const texts = [e.summary, e.formula, ...e.assumptions, ...e.tips];
     const mentions = texts.filter((t) => /constraint count/.test(t));
-    expect(mentions).toEqual([
-      "verifier gas depends on the proof system and the number of public signals, not on the constraint count",
-    ]);
+    expect(mentions).toEqual(["verifier gas depends on the proof system and the number of public signals, not on the constraint count"]);
   });
 });

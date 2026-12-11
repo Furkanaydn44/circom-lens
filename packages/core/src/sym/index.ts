@@ -81,9 +81,7 @@ export function checkSymMatchesR1cs(r1cs: R1cs, entries: readonly SymEntry[]): v
     }
     const expected = r1cs.labelOf(entry.wireId);
     if (expected !== entry.labelId) {
-      throw new SymFormatError(
-        `${entry.name}: wire ${entry.wireId} has label ${expected} in r1cs, ${entry.labelId} in .sym`,
-      );
+      throw new SymFormatError(`${entry.name}: wire ${entry.wireId} has label ${expected} in r1cs, ${entry.labelId} in .sym`);
     }
     named[entry.wireId] = 1;
   }

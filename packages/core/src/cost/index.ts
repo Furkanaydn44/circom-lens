@@ -86,11 +86,7 @@ function range({ low, high }: { low: number; high: number }): string {
 }
 
 /** Estimate the gas of one on-chain proof verification. */
-export function estimateVerifierGas(opts: {
-  proofSystem: ProofSystem;
-  publicSignals: number;
-  curve?: "bn254";
-}): GasEstimate {
+export function estimateVerifierGas(opts: { proofSystem: ProofSystem; publicSignals: number; curve?: "bn254" }): GasEstimate {
   const n = opts.publicSignals;
   if (!Number.isInteger(n) || n < 0) throw new RangeError(`publicSignals must be an integer >= 0, got ${n}`);
   const formula = FORMULAS[opts.proofSystem];

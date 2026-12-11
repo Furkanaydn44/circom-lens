@@ -11,9 +11,9 @@ import { analyzeCircuit, CircomLensError, compareCircuits } from "@circom-lens/c
 
 import { ensureCircom } from "./circom.js";
 import { upsertComment } from "./comment.js";
-import { appendSummary, readPullRequest, setOutput, workflowCommand, type Env } from "./github.js";
+import { appendSummary, type Env, readPullRequest, setOutput, workflowCommand } from "./github.js";
 import { readInputs } from "./inputs.js";
-import { marker, renderReport, type CircuitReport } from "./markdown.js";
+import { type CircuitReport, marker, renderReport } from "./markdown.js";
 
 export interface RunResult {
   reports: CircuitReport[];
@@ -49,7 +49,9 @@ async function baseCommit(workspace: string, ref: string): Promise<string> {
     await git(workspace, "fetch", "--no-tags", ...(shallow ? ["--depth=1"] : []), "--end-of-options", "origin", ref);
   } catch (err) {
     const reason = String((err as { stderr?: unknown }).stderr ?? "").trim() || (err as Error).message;
-    throw new Error(`cannot fetch the base commit ${ref}: ${reason}; use a commit SHA or origin/<branch> as base-ref, or actions/checkout with fetch-depth: 0`);
+    throw new Error(
+      `cannot fetch the base commit ${ref}: ${reason}; use a commit SHA or origin/<branch> as base-ref, or actions/checkout with fetch-depth: 0`,
+    );
   }
   const sha = await verify("FETCH_HEAD");
   if (sha) return sha;
@@ -58,7 +60,7 @@ async function baseCommit(workspace: string, ref: string): Promise<string> {
 
 export async function run(env: Env, io: { log(line: string): void } = { log: (l) => console.log(l) }): Promise<RunResult> {
   const inputs = readInputs(env);
-  const workspace = resolve(env["GITHUB_WORKSPACE"] || process.cwd());
+  const workspace = resolve(env.GITHUB_WORKSPACE || process.cwd());
   const pr = await readPullRequest(env);
   const baseRef = inputs.baseRef ?? pr?.baseSha;
   if (baseRef === undefined) throw new Error("not a pull_request event; set the base-ref input");
@@ -163,13 +165,15 @@ export async function run(env: Env, io: { log(line: string): void } = { log: (l)
     } else {
       try {
         const outcome = await upsertComment({
-          apiUrl: env["GITHUB_API_URL"] || "https://api.github.com",
+          apiUrl: env.GITHUB_API_URL || "https://api.github.com",
           token: inputs.token,
           pr,
           body: markdown,
           marker: marker(inputs.commentId),
         });
-        io.log(outcome.kind === "skipped" ? workflowCommand("warning", outcome.reason) : `circom-lens: comment ${outcome.kind}: ${outcome.url}`);
+        io.log(
+          outcome.kind === "skipped" ? workflowCommand("warning", outcome.reason) : `circom-lens: comment ${outcome.kind}: ${outcome.url}`,
+        );
       } catch (err) {
         // The comment is a convenience; the summary and outputs are already written.
         io.log(workflowCommand("warning", `could not post the comment: ${(err as Error).message}; the report is in the job summary`));

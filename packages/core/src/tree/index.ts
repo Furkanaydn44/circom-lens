@@ -1,5 +1,5 @@
 /** Aggregates per-constraint owners into a component tree with self/cumulative counts. */
-import { ROOT, parentPath, type ComponentIndex } from "../attribute/index.js";
+import { type ComponentIndex, parentPath, ROOT } from "../attribute/index.js";
 import { InvariantError } from "../errors.js";
 import type { R1cs } from "../r1cs/index.js";
 

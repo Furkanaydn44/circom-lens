@@ -21,6 +21,7 @@ export interface Diagnostic {
   column: number | null;
 }
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: strips the ANSI colour codes circom prints
 const ANSI = /\x1b\[[0-9;]*m/g;
 const HEADER = /^(error|warning)(?:\[([A-Za-z0-9]+)\])?:\s*(.*)$/;
 const LOCATION = /┌─\s*"?([^"]+?)"?:(\d+):(\d+)\s*$/;

@@ -48,19 +48,19 @@ const type = (text) => {
 
 for (const [i, step] of steps.entries()) {
   if (i > 0) out("\r\n", 0.2);
-  out(PROMPT + DIM(step.comment) + "\r\n", 0.3);
+  out(`${PROMPT + DIM(step.comment)}\r\n`, 0.3);
   out(PROMPT, 0.6);
   type(step.shown);
   const result = execFileSync(process.execPath, [cli, ...step.args], { cwd: mixer, encoding: "utf8" });
   out("\r\n", 0.4);
   // A short pause stands in for the compile; the real one takes about a second per circuit.
   t += 0.9;
-  for (const line of result.trimEnd().split("\n")) out(line + "\r\n", 0.04);
+  for (const line of result.trimEnd().split("\n")) out(`${line}\r\n`, 0.04);
   t += 2.2; // time to read
 }
 out(PROMPT, 0.2);
 
 const header = { version: 2, width: WIDTH, height: HEIGHT, env: { TERM: "xterm-256color", SHELL: "/bin/bash" } };
-const cast = [JSON.stringify(header), ...events.map((e) => JSON.stringify(e))].join("\n") + "\n";
+const cast = `${[JSON.stringify(header), ...events.map((e) => JSON.stringify(e))].join("\n")}\n`;
 writeFileSync(join(root, "docs", "demo.cast"), cast);
 console.log(`docs/demo.cast: ${events.length} events, ${t.toFixed(1)} s`);

@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "ignoreUnknown": true,
+    "includes": [
+      "packages/*/src/**",
+      "packages/*/test/**",
+      "packages/*/package.json",
+      "packages/*/*.config.ts",
+      "scripts/**",
+      "bench/gas/*.mjs",
+      "*.json",
+      "vitest.config.ts",
+      "!package-lock.json",
+      "!**/dist",
+      "!**/node_modules",
+      "!examples",
+      "!bench/gas/out",
+      "!docs",
+      "!.superpowers",
+      "!launch"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 140
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "always",
+      "trailingCommas": "all"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        "noNonNullAssertion": "off"
+      }
+    }
+  }
+}

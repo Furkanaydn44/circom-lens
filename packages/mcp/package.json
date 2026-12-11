@@ -1,6 +1,7 @@
 {
   "name": "circom-lens-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "mcpName": "io.github.Furkanaydn44/circom-lens",
   "description": "MCP server that gives AI agents a constraint-cost lens for Circom circuits.",
   "keywords": [
     "circom",

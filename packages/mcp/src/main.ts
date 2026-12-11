@@ -5,7 +5,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { ConfigError, readConfig } from "./config.js";
 import { createServer } from "./server.js";
 
-let config;
+let config: Awaited<ReturnType<typeof readConfig>>;
 try {
   config = await readConfig(process.env, process.cwd());
 } catch (err) {

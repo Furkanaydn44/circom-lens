@@ -14,12 +14,7 @@ export function registerCostTool(server: McpServer): void {
         "Verifier gas does not depend on the constraint count.",
       inputSchema: {
         proof_system: z.enum(["groth16", "fflonk", "plonk"]),
-        public_inputs: z
-          .number()
-          .int()
-          .min(0)
-          .max(10_000)
-          .describe("public signals: public inputs + public outputs"),
+        public_inputs: z.number().int().min(0).max(10_000).describe("public signals: public inputs + public outputs"),
         curve: z.literal("bn254").optional(),
       },
     },

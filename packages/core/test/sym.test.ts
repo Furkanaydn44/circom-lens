@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { SymFormatError, checkSymMatchesR1cs, parseR1cs, parseSym } from "../src/index.js";
+import { checkSymMatchesR1cs, parseR1cs, parseSym, SymFormatError } from "../src/index.js";
 import { buildR1cs } from "./helpers/r1cs-builder.js";
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "circom");
@@ -62,9 +62,7 @@ describe("checkSymMatchesR1cs", () => {
   });
 
   // wires: 0 = one, 1 = out, 2 = a, 3 = b; label i on wire i; 10 labels in total
-  const r1cs = parseR1cs(
-    buildR1cs([[[[2, 1n]], [[3, 1n]], [[1, 1n]]]], { nWires: 4, nPubOut: 1, nPrvIn: 2, nLabels: 10 }),
-  );
+  const r1cs = parseR1cs(buildR1cs([[[[2, 1n]], [[3, 1n]], [[1, 1n]]]], { nWires: 4, nPubOut: 1, nPrvIn: 2, nLabels: 10 }));
   const VALID = "1,1,0,main.out\n2,2,0,main.a\n3,3,0,main.b\n";
 
   test("accepts a matching .sym", () => {

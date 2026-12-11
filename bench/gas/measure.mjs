@@ -96,8 +96,7 @@ async function circuit(n, pad = 0) {
   return { dir, r1cs: join(dir, "main.r1cs"), wtns, pad, constraints };
 }
 
-const contractName = (system, n, pad) =>
-  `${system[0].toUpperCase()}${system.slice(1)}N${n}${pad ? `Pad${pad}` : ""}`;
+const contractName = (system, n, pad) => `${system[0].toUpperCase()}${system.slice(1)}N${n}${pad ? `Pad${pad}` : ""}`;
 
 /**
  * snarkjs prints Solidity-ish arguments: quoted or bare hex, and for PLONK no
@@ -262,13 +261,10 @@ async function main() {
   const config = await readFile(join(HERE, "foundry.toml"), "utf8");
   const solc = /solc\s*=\s*"([^"]+)"/.exec(config)?.[1];
   const evm = /evm_version\s*=\s*"([^"]+)"/.exec(config)?.[1];
-  const optimizerRuns = /^optimizer\s*=\s*true/m.test(config)
-    ? Number(/optimizer_runs\s*=\s*(\d+)/.exec(config)?.[1])
-    : null;
+  const optimizerRuns = /^optimizer\s*=\s*true/m.test(config) ? Number(/optimizer_runs\s*=\s*(\d+)/.exec(config)?.[1]) : null;
   // -vv puts console.log output into decoded_logs.
   const { stdout } = await run("forge", ["test", "--json", "-vv"], { cwd: HERE });
-  const order = (a, b) =>
-    SYSTEMS.indexOf(a.system) - SYSTEMS.indexOf(b.system) || a.publicSignals - b.publicSignals;
+  const order = (a, b) => SYSTEMS.indexOf(a.system) - SYSTEMS.indexOf(b.system) || a.publicSignals - b.publicSignals;
   const all = parseGas(stdout);
   const measured = all.filter((p) => p.constraints === smallest(all, p.publicSignals)).sort(order);
   const sizeCheck = all.filter((p) => p.constraints !== smallest(all, p.publicSignals)).sort(order);

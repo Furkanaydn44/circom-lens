@@ -5,21 +5,16 @@ import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
 
 import {
-  CircomNotFoundError,
-  analyzeCircuit,
-  compileReport,
-  constraintBreakdown,
   type Analysis,
+  analyzeCircuit,
+  CircomNotFoundError,
   type CircuitTotals,
   type ComponentNode,
+  compileReport,
+  constraintBreakdown,
 } from "../src/index.js";
 
-function node(
-  path: string,
-  cumulative: number,
-  children: ComponentNode[] = [],
-  nonLinear = Math.floor(cumulative / 2),
-): ComponentNode {
+function node(path: string, cumulative: number, children: ComponentNode[] = [], nonLinear = Math.floor(cumulative / 2)): ComponentNode {
   const childSum = children.reduce((s, c) => s + c.cumulative, 0);
   return {
     path,
@@ -118,9 +113,7 @@ describe("constraintBreakdown", () => {
 
   test("handles a circuit with no constraints", () => {
     const result = constraintBreakdown(analysis(node("main", 0)));
-    expect(result.rows).toEqual([
-      { path: "main", depth: 0, templateId: null, self: 0, cumulative: 0, nonLinear: 0, percent: 0 },
-    ]);
+    expect(result.rows).toEqual([{ path: "main", depth: 0, templateId: null, self: 0, cumulative: 0, nonLinear: 0, percent: 0 }]);
     expect(result.summary).toBe("0 non-linear constraints (0 total) at O1; no subcomponents [heuristic attribution]");
   });
 

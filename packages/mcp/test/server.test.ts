@@ -17,12 +17,7 @@ describe("server", () => {
   test("lists the tools", async () => {
     const client = await connect(config);
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual([
-      "compile_circuit",
-      "constraint_breakdown",
-      "diff_circuits",
-      "estimate_costs",
-    ]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["compile_circuit", "constraint_breakdown", "diff_circuits", "estimate_costs"]);
   });
 });
 
@@ -209,8 +204,7 @@ const hasGit = await promisify(execFile)("git", ["--version"]).then(
 );
 
 const ONE = "template T() { signal input a; signal output b; b <== a * a; }\ncomponent main = T();\n";
-const TWO =
-  "template T() { signal input a; signal output b; signal m; m <== a * a; b <== m * a; }\ncomponent main = T();\n";
+const TWO = "template T() { signal input a; signal output b; signal m; m <== a * a; b <== m * a; }\ncomponent main = T();\n";
 
 describe.skipIf(!hasCircom)("diff_circuits", () => {
   test("compares two files", async () => {

@@ -17,7 +17,7 @@ const CIRCOM_VERSION = "2.2.3";
 
 const installed = existsSync(join(EXAMPLES, "node_modules", "circomlib"));
 // Probe the binary the CLI will run: CIRCOM_PATH first, like core's compileCircuit.
-const circomBin = process.env["CIRCOM_PATH"] || "circom";
+const circomBin = process.env.CIRCOM_PATH || "circom";
 const circomVersion = await promisify(execFile)(circomBin, ["--version"]).then(
   (r) => r.stdout.trim(),
   () => "none",
@@ -28,15 +28,19 @@ const why = !installed
   : `needs circom ${CIRCOM_VERSION}, found ${circomVersion}`;
 
 // CI sets CIRCOM_LENS_REQUIRE_GOLDEN=1, so a missing prerequisite fails instead of skipping.
-test.runIf(process.env["CIRCOM_LENS_REQUIRE_GOLDEN"] === "1")(
-  "golden prerequisites are present when CIRCOM_LENS_REQUIRE_GOLDEN=1",
-  () => {
-    expect(ready, why).toBe(true);
-  },
-);
+test.runIf(process.env.CIRCOM_LENS_REQUIRE_GOLDEN === "1")("golden prerequisites are present when CIRCOM_LENS_REQUIRE_GOLDEN=1", () => {
+  expect(ready, why).toBe(true);
+});
 
 const nm = (p: string) => join(EXAMPLES, "node_modules", p);
-const SEMAPHORE = ["-l", nm("@semaphore-protocol/circuits/src"), "-l", nm("circomlib/circuits"), "-l", nm("@zk-kit/binary-merkle-root.circom/src")];
+const SEMAPHORE = [
+  "-l",
+  nm("@semaphore-protocol/circuits/src"),
+  "-l",
+  nm("circomlib/circuits"),
+  "-l",
+  nm("@zk-kit/binary-merkle-root.circom/src"),
+];
 const ZK_KIT = ["-l", nm("@zk-kit/circuits/circom"), "-l", nm("circomlib/circuits")];
 const MIXER = ["-l", join(EXAMPLES, "node_modules")];
 
@@ -79,14 +83,30 @@ describe.skipIf(!ready)(`golden results on real circuits (${ready ? `circom ${CI
   });
 
   test("mixer: both MiMCSponge variants are one row", async () => {
-    const r = await json<TemplateResult>(["breakdown", join(EXAMPLES, "mixer/withdraw-mimc.circom"), ...MIXER, "--by", "template", "--top", "50"]);
+    const r = await json<TemplateResult>([
+      "breakdown",
+      join(EXAMPLES, "mixer/withdraw-mimc.circom"),
+      ...MIXER,
+      "--by",
+      "template",
+      "--top",
+      "50",
+    ]);
     expect(r.rows.filter((x) => x.template === "MiMCSponge")).toEqual([
       expect.objectContaining({ instances: 22, variants: 2, nonLinear: 28380 }),
     ]);
   });
 
   test("semaphore: ranked by own constraints, Sigma (inside Poseidon) comes first", async () => {
-    const r = await json<TemplateResult>(["breakdown", join(EXAMPLES, "semaphore/main.circom"), ...SEMAPHORE, "--by", "template", "--sort", "self"]);
+    const r = await json<TemplateResult>([
+      "breakdown",
+      join(EXAMPLES, "semaphore/main.circom"),
+      ...SEMAPHORE,
+      "--by",
+      "template",
+      "--sort",
+      "self",
+    ]);
     expect(r.rows[0]!.template).toBe("Sigma");
   });
 

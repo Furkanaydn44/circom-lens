@@ -1,0 +1,42 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Furkanaydn44/circom-lens",
+  "title": "circom-lens",
+  "description": "Constraint breakdowns, diffs and verifier gas estimates for Circom circuits.",
+  "repository": {
+    "url": "https://github.com/Furkanaydn44/circom-lens",
+    "source": "github",
+    "subfolder": "packages/mcp"
+  },
+  "version": "0.1.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "circom-lens-mcp",
+      "version": "0.1.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "CIRCOM_LENS_ROOT",
+          "description": "Directory every tool path and circuit include must stay inside. Default: the server's working directory.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "CIRCOM_LENS_TIMEOUT_MS",
+          "description": "Milliseconds before circom is stopped (minimum 1000). Default: 120000.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "CIRCOM_PATH",
+          "description": "The circom binary to run. Default: circom on PATH.",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}
