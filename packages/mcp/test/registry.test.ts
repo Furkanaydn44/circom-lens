@@ -18,3 +18,11 @@ test("server.json matches the npm package it lists", () => {
     expect.objectContaining({ registryType: "npm", identifier: "circom-lens-mcp", version: pkg.version, transport: { type: "stdio" } }),
   ]);
 });
+
+test("the registry workflow pins every action to a commit SHA", () => {
+  // The publish job holds id-token: write, so a moved tag could publish under our namespace.
+  const workflow = readFileSync(join(root, ".github/workflows/mcp-registry.yml"), "utf8");
+  const uses = [...workflow.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map((m) => m[1]);
+  expect(uses.length).toBeGreaterThan(0);
+  for (const ref of uses) expect(ref).toMatch(/@[0-9a-f]{40}$/);
+});
