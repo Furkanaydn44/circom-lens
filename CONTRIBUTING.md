@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. Issues and pull requests are welcome; small, focused changes are easiest to review.
+Thanks for helping. Issues and pull requests are welcome; small, focused changes are easiest to review. Issues labelled [good first issue](https://github.com/Furkanaydn44/circom-lens/labels/good%20first%20issue) are a good place to start. The issue forms ask for what we need to reproduce a bug, and security problems go through [SECURITY.md](SECURITY.md), not public issues.
 
 ## Setup
 

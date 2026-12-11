@@ -1,0 +1,47 @@
+name: Bug report
+description: circom-lens gave a wrong number, an unclear error, or crashed.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The smallest circuit that shows the problem helps most; a few lines of Circom are usually enough.
+        Please don't paste private circuits. Security problems go to the [security policy](https://github.com/Furkanaydn44/circom-lens/blob/main/SECURITY.md), not here.
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where
+      options:
+        - CLI (circom-lens)
+        - MCP server (circom-lens-mcp)
+        - GitHub Action
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command or MCP tool call
+      description: Exactly what you ran, including flags and include directories.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The output or error, as text.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: circom-lens 0.1.0, circom 2.2.3, Node 22, Linux
+    validations:
+      required: true

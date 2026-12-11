@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest something circom-lens should do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing, please check [what circom-lens does not do](https://github.com/Furkanaydn44/circom-lens#what-it-does-not-do): no Noir, no proving or trusted setup, and no LLM inside the tools.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: The circuit or workflow where you hit it.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like circom-lens to do?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?
