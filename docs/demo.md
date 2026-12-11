@@ -46,3 +46,11 @@ Speed up the agent's thinking pauses in editing; keep the tool results readable.
 ### Recording
 
 Any screen recorder that exports GIF works (for example [VHS](https://github.com/charmbracelet/vhs) or Peek). Keep the GIF under 5 MB, save it as `docs/agent-demo.gif`, and add it to the README's "With an AI agent (MCP)" section with alt text that states the result.
+
+## Social preview
+
+`docs/social-preview.png` (1280×640) is the image GitHub shows when the repository link is shared. `scripts/demo/make-social-preview.py` draws it with Pillow from the mixer example's real diff; upload it under the repository's **Settings → General → Social preview**.
+
+```bash
+python3 scripts/demo/make-social-preview.py
+```
