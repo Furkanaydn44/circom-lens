@@ -8,6 +8,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - GitHub Action (`uses: Furkanaydn44/circom-lens`): diffs circuits against the pull request's base and keeps one sticky comment with the per-template changes; optional failure threshold on non-linear growth.
 
+## [0.1.1] - YYYY-MM-DD
+
+### Added
+
+- MCP Registry metadata: `circom-lens-mcp` declares `mcpName` `io.github.Furkanaydn44/circom-lens`, and `server.json` describes it for the [MCP Registry](https://registry.modelcontextprotocol.io).
+
+### Changed
+
+- The `bin` paths no longer start with `./` (npm rewrote them at publish time and warned).
+- The package READMEs and docs install with `npx`.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added
