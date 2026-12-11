@@ -45,6 +45,8 @@ jobs:
 
       - run: npm ci
 
+      - run: npm run lint
+
       - name: Install example circuits (golden tests)
         run: npm --prefix examples ci --ignore-scripts
 
