@@ -70,7 +70,7 @@ This is the action's report for a change that swaps the MiMC hasher for Poseidon
 | `base-ref` | the pull request's base | Commit to compare against, as a SHA or `origin/<branch>`; needed outside `pull_request` events. A branch name is fetched if missing. |
 | `comment` | `true` | Post or update the pull request comment. The job summary is always written. |
 | `comment-id` | | Set when several circom-lens steps run on one pull request, so each keeps its own comment. |
-| `fail-on-increase-percent` | | Fail the step when any circuit's non-linear constraints grow by more than this percent. |
+| `fail-on-increase-percent` | | Fail the step when any circuit's non-linear constraints grow by more than this percent. Growth from zero to a positive count exceeds any configured threshold. |
 | `github-token` | `${{ github.token }}` | Token for the comment; it needs `pull-requests: write`. |
 
 ## Outputs
@@ -78,7 +78,7 @@ This is the action's report for a change that swaps the MiMC hasher for Poseidon
 | output | meaning |
 |---|---|
 | `report` | The Markdown report. |
-| `max-non-linear-percent` | The largest change in non-linear constraints across the compared circuits, in percent; empty if none was compared. |
+| `max-non-linear-percent` | The largest change in non-linear constraints across the compared circuits, in percent; empty if no compared circuit has a defined percentage (for example, every base count is zero). |
 
 ## What the report shows
 

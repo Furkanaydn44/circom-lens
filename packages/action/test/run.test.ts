@@ -34,15 +34,15 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
 }
 
 /** A repo whose base commit has Mul(2) and whose head has Mul(3) plus a new circuit. */
-async function repo() {
+async function repo(baseCount = 2, headCount = 3) {
   const root = await mkdtemp(join(tmpdir(), "circom-lens-action-repo-"));
   await git(root, "init", "-q", "-b", "main");
   await mkdir(join(root, "circuits"));
-  await writeFile(join(root, "circuits", "main.circom"), circuit(2));
+  await writeFile(join(root, "circuits", "main.circom"), circuit(baseCount));
   await git(root, "add", ".");
   await git(root, "commit", "-qm", "base");
   const base = await git(root, "rev-parse", "HEAD");
-  await writeFile(join(root, "circuits", "main.circom"), circuit(3));
+  await writeFile(join(root, "circuits", "main.circom"), circuit(headCount));
   await writeFile(join(root, "circuits", "new.circom"), circuit(4));
   await git(root, "add", ".");
   await git(root, "commit", "-qm", "head");
@@ -103,6 +103,34 @@ describe.runIf(hasCircom)("run", () => {
     const result = await run(env, { log: (l) => lines.push(l) });
     expect(result.failed).toBe(true);
     expect(lines.join("\n")).toContain("::error::circuits/main.circom: non-linear constraints grew by 100.0%25, more than 1%25");
+  });
+
+  test.each(["0", "10", "10000"])("growth from zero exceeds threshold %s", async (threshold) => {
+    const { root, base, head } = await repo(1, 2);
+    const { env, files } = await runnerEnv(root, base, head, { "INPUT_FAIL-ON-INCREASE-PERCENT": threshold });
+    const lines: string[] = [];
+    const result = await run(env, { log: (line) => lines.push(line) });
+    expect(result.failed).toBe(true);
+    expect(lines.join("\n")).toContain("::error::circuits/main.circom: non-linear constraints grew from 0 to 1");
+    expect(await readFile(files.output, "utf8")).toMatch(/max-non-linear-percent<<\S+\n\n/);
+  });
+
+  test.each([
+    [1, 1],
+    [2, 1],
+  ])("no growth (%i to %i factors) stays below a zero threshold", async (before, after) => {
+    const { root, base, head } = await repo(before, after);
+    const { env } = await runnerEnv(root, base, head, { "INPUT_FAIL-ON-INCREASE-PERCENT": "0" });
+    expect((await run(env, quiet)).failed).toBe(false);
+  });
+
+  test("growth from zero remains informational without a threshold", async () => {
+    const { root, base, head } = await repo(1, 2);
+    const { env } = await runnerEnv(root, base, head, {});
+    const result = await run(env, quiet);
+    expect(result.failed).toBe(false);
+    const main = result.reports[0];
+    expect(main?.kind === "diff" && main.diff.totalDelta).toMatchObject({ nonLinear: 1, nonLinearPercent: null });
   });
 
   test("a circuit outside the workspace is an error report, not a crash", async () => {

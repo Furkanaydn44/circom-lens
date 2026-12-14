@@ -1665,7 +1665,14 @@ async function run3(env, io = { log: (l) => console.log(l) }) {
     if (r.kind === "error") problems.push(`${r.path}: ${r.message}`);
     if (r.kind !== "diff") continue;
     const p = r.diff.totalDelta.nonLinearPercent;
-    if (p === null) continue;
+    if (p === null) {
+      if (inputs.failOnIncreasePercent !== null && r.diff.totalDelta.nonLinear > 0) {
+        problems.push(
+          `${r.path}: non-linear constraints grew from 0 to ${r.diff.totalDelta.nonLinear}, exceeding the configured growth threshold`
+        );
+      }
+      continue;
+    }
     maxPercent = maxPercent === null ? p : Math.max(maxPercent, p);
     if (inputs.failOnIncreasePercent !== null && p > inputs.failOnIncreasePercent) {
       problems.push(`${r.path}: non-linear constraints grew by ${p.toFixed(1)}%, more than ${inputs.failOnIncreasePercent}%`);
