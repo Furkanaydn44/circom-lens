@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- The Action fails a configured growth threshold when non-linear constraints increase from zero, while leaving undefined percentages empty in the output.
+
 ## [0.1.1] - 2026-12-11
 
 ### Added
