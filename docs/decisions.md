@@ -213,3 +213,8 @@ Template names are not in `.r1cs` or `.sym`, so a small scanner reads them from 
 - **Formatter settings follow the existing code** (2 spaces, double quotes, semicolons, trailing commas) with `lineWidth: 140`, so adopting it reformatted little.
 - **The `recommended` preset, with one rule off: `style/noNonNullAssertion`.** The code uses `!` (110 places) where an index or map lookup is known to hit; removing them would mean adding runtime checks, a behavior change for no user benefit. The other findings were fixed: shadowing the global `escape`, untyped `let`, a comma operator, `forEach` callbacks that returned a value, string concatenation, and bracket access with literal keys. The ANSI regex keeps its control character with a `biome-ignore` comment.
 - Generated and vendored files (`dist`, `node_modules`, `examples`, `bench/gas/out`, `docs`) are excluded in `biome.json`.
+
+## 2026-12-14: Exact CLI integers and the cost input limit
+
+- CLI integer options must be safe JavaScript integers; otherwise `Number()` can silently round an input before the command uses it. Existing minimums and digit-only syntax remain unchanged.
+- Explicit `cost --public-inputs` counts use the MCP tool's existing 0–10000 range. This allows extrapolated/undeployable estimates with their existing warnings while keeping both input surfaces consistent. Circuit-derived counts and gas formulas are unchanged.

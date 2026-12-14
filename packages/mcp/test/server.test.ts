@@ -66,6 +66,17 @@ describe("estimate_costs", () => {
     expect(r.structuredContent).toMatchObject({ confidence: "measured", gas: { low: 262_630, high: 267_830 } });
   });
 
+  test.each([9007199254740992, 10001])("rejects unsupported signal count %i", async (count) => {
+    const r = await call(await connect(config), "estimate_costs", { proof_system: "groth16", public_inputs: count });
+    expect(r.isError).toBe(true);
+  });
+
+  test("keeps the supported upper boundary", async () => {
+    const r = await call(await connect(config), "estimate_costs", { proof_system: "groth16", public_inputs: 10000 });
+    expect(r.isError).toBeFalsy();
+    expect(r.structuredContent).toMatchObject({ publicSignals: 10000, confidence: "extrapolated", fitsContractSizeLimit: false });
+  });
+
   test("invalid input is rejected by schema validation", async () => {
     const client = await connect(config);
     const outcome = await call(client, "estimate_costs", { proof_system: "groth16", public_inputs: -1 }).then(
