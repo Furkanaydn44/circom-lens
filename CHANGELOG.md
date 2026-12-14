@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- CLI integer options reject unsafe integers instead of silently rounding; `cost --public-inputs` accepts 0–10000, matching the MCP tool.
+
 ## [0.1.1] - 2026-12-11
 
 ### Added

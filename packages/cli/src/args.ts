@@ -40,6 +40,9 @@ export function integerOption(name: string, raw: string | undefined, min: number
   if (raw === undefined) return undefined;
   const value = Number(raw);
   if (!/^\d+$/.test(raw) || value < min) throw new UsageError(`--${name} must be an integer >= ${min}, got "${raw}"`);
+  if (!Number.isSafeInteger(value)) {
+    throw new UsageError(`--${name} must be a safe integer <= ${Number.MAX_SAFE_INTEGER}, got "${raw}"`);
+  }
   return value;
 }
 

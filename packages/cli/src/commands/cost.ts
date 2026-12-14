@@ -21,7 +21,7 @@ of public signals (public inputs + outputs), not on the constraint count.
 
 Options:
   --system NAME        proof system: groth16, fflonk or plonk (required)
-  --public-inputs N    number of public signals; or pass a circuit to count them
+  --public-inputs N    number of public signals (0–10000); or pass a circuit to count them
 ${OPTIMIZATION_HELP}
   -l, --include DIR    add an include path for circom (repeatable)
   --json               print the result as JSON
@@ -53,6 +53,9 @@ export const cost: Command = {
     const [source, ...extra] = positionals;
     if (extra.length > 0) throw new UsageError(`unexpected argument "${extra[0]}"`);
     const given = integerOption("public-inputs", values["public-inputs"], 0);
+    if (given !== undefined && given > 10_000) {
+      throw new UsageError("--public-inputs must be <= 10000, matching the estimate_costs MCP tool");
+    }
     if (source !== undefined && given !== undefined) {
       throw new UsageError("pass either --public-inputs N or a <file.circom>, not both");
     }

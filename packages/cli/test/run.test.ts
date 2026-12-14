@@ -57,6 +57,23 @@ describe("cost", () => {
     expect(JSON.parse(r.stdout)).toMatchObject({ proofSystem: "fflonk", gas: { low: 185_790, high: 186_390 } });
   });
 
+  test.each(["9007199254740993", "9007199254740992", "9".repeat(310), "10001"])(
+    "rejects out-of-range public signal count %s without an estimate",
+    async (value) => {
+      const r = await cli(["cost", "--system", "groth16", "--public-inputs", value, "--json"]);
+      expect(r.code).toBe(2);
+      expect(r.stdout).toBe("");
+      expect(r.stderr).toContain("--public-inputs");
+      expect(r.stderr).toMatch(/safe integer|10000/);
+    },
+  );
+
+  test.each([0, 32, 10000])("preserves exact supported signal count %i", async (count) => {
+    const r = await cli(["cost", "--system", "groth16", "--public-inputs", String(count), "--json"]);
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.stdout).publicSignals).toBe(count);
+  });
+
   test("plonk is measured like the other systems", async () => {
     const r = await cli(["cost", "--system", "plonk", "--public-inputs", "1"]);
     expect(r.code).toBe(0);
