@@ -39,7 +39,7 @@ export function parse<T extends ParseArgsOptionsConfig>(argv: readonly string[],
 export function integerOption(name: string, raw: string | undefined, min: number): number | undefined {
   if (raw === undefined) return undefined;
   const value = Number(raw);
-  if (!/^\d+$/.test(raw) || value < min) throw new UsageError(`--${name} must be an integer >= ${min}, got "${raw}"`);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < min) throw new UsageError(`--${name} must be a safe integer >= ${min}, got "${raw}"`);
   return value;
 }
 
