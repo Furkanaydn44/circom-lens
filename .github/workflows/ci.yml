@@ -43,9 +43,9 @@ jobs:
       # The r1cs parser is cross-checked against snarkjs (skipped without it).
       - run: npm install -g snarkjs@0.7.6
 
-      - run: npm ci
-
-      - run: npm run lint
+      - name: Install dependencies
+        id: install
+        run: npm ci
 
       - name: Install example circuits (golden tests)
         run: npm --prefix examples ci --ignore-scripts
@@ -67,3 +67,14 @@ jobs:
             echo "::error::packages/action/dist is stale: run npm run build and commit it"
             exit 1
           }
+
+      # Last, and even after a failed test, so one run shows both results.
+      - name: Lint and format check (Biome)
+        id: lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+
+      - name: Explain a lint failure
+        if: ${{ !cancelled() && steps.lint.outcome == 'failure' }}
+        run: |
+          echo "::error title=Lint or formatting failed::Run 'npm run format' locally, commit the result and push. It fixes formatting and safe lint findings; if 'npm run lint' still fails afterwards, the remaining findings need a manual fix."
