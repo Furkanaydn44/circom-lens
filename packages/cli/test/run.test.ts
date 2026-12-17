@@ -68,6 +68,7 @@ describe("cost", () => {
     [["cost", "--public-inputs", "2"]],
     [["cost", "--system", "foo", "--public-inputs", "2"]],
     [["cost", "--system", "groth16", "--public-inputs", "-1"]],
+    [["cost", "--system", "groth16", "--public-inputs", "9007199254740993"]],
     [["cost", "x.circom", "--system", "groth16", "--public-inputs", "2"]],
   ])("%j is a usage error", async (argv) => {
     expect((await cli(argv)).code).toBe(2);

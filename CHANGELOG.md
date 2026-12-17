@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- CLI integer options such as `--public-inputs` now reject values above `Number.MAX_SAFE_INTEGER` instead of silently rounding them.
+
 ## [0.1.1] - 2026-12-11
 
 ### Added
