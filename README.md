@@ -79,6 +79,10 @@ The server exposes `compile_circuit`, `constraint_breakdown`, `diff_circuits` an
 
 The server only reads files inside its root directory (`CIRCOM_LENS_ROOT`, here your project), including every file a circuit includes, so keep `node_modules/circomlib` inside the project.
 
+The server is listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.Furkanaydn44/circom-lens` and on [Glama](https://glama.ai/mcp/servers/Furkanaydn44/circom-lens), where you can browse its tools and see its quality score:
+
+[![circom-lens MCP server](https://glama.ai/mcp/servers/Furkanaydn44/circom-lens/badges/score.svg)](https://glama.ai/mcp/servers/Furkanaydn44/circom-lens)
+
 ### In CI (GitHub Action)
 
 The action compares each circuit with its version at the pull request's base and keeps one comment on the pull request up to date with what changed:
