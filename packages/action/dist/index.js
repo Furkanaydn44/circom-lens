@@ -275,8 +275,9 @@ circom was terminated by ${err.signal}` });
 async function circomVersion(bin, timeoutMs) {
   const { output } = await run(bin, ["--version"], timeoutMs);
   const match = /circom compiler (\d+)\.(\d+)\.(\d+)/.exec(output);
-  if (!match)
-    throw new CircomVersionError(`could not read the circom version from "${bin} --version"`);
+  if (!match) {
+    throw new CircomVersionError(`could not read the circom version from "${bin} --version". Install circom >= ${MIN_VERSION.join(".")} (${INSTALL_URL}) or set CIRCOM_PATH to the circom binary.`);
+  }
   const version = [Number(match[1]), Number(match[2]), Number(match[3])];
   for (let i = 0; i < 3; i++) {
     if (version[i] > MIN_VERSION[i])

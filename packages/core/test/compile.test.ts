@@ -5,7 +5,15 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { CircomLensError, CircomNotFoundError, CompileError, compileCircuit, parseR1cs, SourceFileError } from "../src/index.js";
+import {
+  CircomLensError,
+  CircomNotFoundError,
+  CircomVersionError,
+  CompileError,
+  compileCircuit,
+  parseR1cs,
+  SourceFileError,
+} from "../src/index.js";
 import { writeSlowCircom } from "./helpers/slow-circom.js";
 
 const FIXTURES = join(import.meta.dirname, "fixtures");
@@ -117,6 +125,17 @@ describe("compileCircuit I/O failures", () => {
     const run = compileCircuit({ source: NESTED, env: { CIRCOM_PATH: bin } });
     await expect(run).rejects.toThrow(CircomLensError);
     await expect(run).rejects.toThrow(/did not write/);
+  });
+
+  test("wrong CIRCOM_PATH includes install hint", async () => {
+    // Not fakeCircom: that helper answers --version, and this binary must not.
+    const bin = join(dir, "not-circom");
+    await writeFile(bin, "#!/bin/sh\nexit 1\n");
+    await chmod(bin, 0o755);
+    const run = compileCircuit({ source: NESTED, env: { CIRCOM_PATH: bin } });
+    await expect(run).rejects.toThrow(CircomVersionError);
+    await expect(run).rejects.toThrow(/docs\.circom\.io\/getting-started\/installation/);
+    await expect(run).rejects.toThrow(/CIRCOM_PATH/);
   });
 
   test("circom flooding its output", async () => {
