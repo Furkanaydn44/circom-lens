@@ -128,7 +128,10 @@ describe("compileCircuit I/O failures", () => {
   });
 
   test("wrong CIRCOM_PATH includes install hint", async () => {
-    const bin = await fakeCircom("not-circom", "exit 1");
+    // Not fakeCircom: that helper answers --version, and this binary must not.
+    const bin = join(dir, "not-circom");
+    await writeFile(bin, "#!/bin/sh\nexit 1\n");
+    await chmod(bin, 0o755);
     const run = compileCircuit({ source: NESTED, env: { CIRCOM_PATH: bin } });
     await expect(run).rejects.toThrow(CircomVersionError);
     await expect(run).rejects.toThrow(/docs\.circom\.io\/getting-started\/installation/);
