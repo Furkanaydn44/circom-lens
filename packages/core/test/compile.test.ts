@@ -5,7 +5,15 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { CircomLensError, CircomNotFoundError, CircomVersionError, CompileError, compileCircuit, parseR1cs, SourceFileError } from "../src/index.js";
+import {
+  CircomLensError,
+  CircomNotFoundError,
+  CircomVersionError,
+  CompileError,
+  compileCircuit,
+  parseR1cs,
+  SourceFileError,
+} from "../src/index.js";
 import { writeSlowCircom } from "./helpers/slow-circom.js";
 
 const FIXTURES = join(import.meta.dirname, "fixtures");
